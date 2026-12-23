@@ -27,9 +27,9 @@ Shizuku(`uid=2000 shell`)를 이용해 **삼성 듀얼 메신저(DUAL_APP) 프�
 
 ## 빌드 · 테스트
 
-GitHub Actions(`.github/workflows/build-apk.yml`)에서 JDK 17로 `testDebugUnitTest` → `lintDebug` → `assembleRelease`를 실행하고
+GitHub Actions(`.github/workflows/build-apk.yml` → `scripts/ci-build.sh`, `scripts/publish-release.sh`)에서 JDK 17로 `testDebugUnitTest` → `lintDebug` → `assembleRelease`를 실행하고
 `v<versionName>-<YYMMDD>` 태그로 GitHub Release에 서명된 APK를 올립니다. 서명 키는 저장소 Secrets
-(`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`)의 PKCS12 키스토어를 사용합니다.
+(`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`)의 PKCS12 키스토어(alias `dualapp`)를 사용합니다.
 
 로컬 빌드:
 
