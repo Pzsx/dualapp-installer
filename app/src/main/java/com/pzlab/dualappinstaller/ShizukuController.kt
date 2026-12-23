@@ -113,21 +113,20 @@ class ShizukuController(
     }
 
     private fun evaluateStatus() {
-        val status: ShizukuStatus
         var uid: Int? = null
-        try {
+        val status: ShizukuStatus = try {
             if (Shizuku.pingBinder()) {
                 if (!Shizuku.isPreV11() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
                     uid = Shizuku.getUid()
-                    status = ShizukuStatus.READY
+                    ShizukuStatus.READY
                 } else {
-                    status = ShizukuStatus.PERMISSION_REQUIRED
+                    ShizukuStatus.PERMISSION_REQUIRED
                 }
             } else {
-                status = if (isShizukuInstalled()) ShizukuStatus.NOT_RUNNING else ShizukuStatus.NOT_INSTALLED
+                if (isShizukuInstalled()) ShizukuStatus.NOT_RUNNING else ShizukuStatus.NOT_INSTALLED
             }
         } catch (_: Throwable) {
-            status = if (isShizukuInstalled()) ShizukuStatus.NOT_RUNNING else ShizukuStatus.NOT_INSTALLED
+            if (isShizukuInstalled()) ShizukuStatus.NOT_RUNNING else ShizukuStatus.NOT_INSTALLED
         }
         onStatusChanged(status, uid)
         if (status == ShizukuStatus.READY) bindServiceIfNeeded()

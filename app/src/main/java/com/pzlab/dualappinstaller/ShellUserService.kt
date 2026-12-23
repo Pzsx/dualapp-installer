@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit
  * Shizuku UserService: runs inside Shizuku's shell process (uid=2000) and executes
  * shell commands with [Runtime.exec]-style ProcessBuilder. No terminal involved.
  */
-class ShellUserService : IUserService.Stub() {
+class ShellUserService : IUserService.Stub {
 
     constructor() : super()
 

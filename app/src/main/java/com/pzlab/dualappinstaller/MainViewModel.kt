@@ -205,7 +205,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         setLog(
             cmd,
             describe(res),
-            message = if (installedNow) "$pkg → 프로필 $userId에 설치했습니다." else "복사 설치 실패 (exit ${res.exitCode})",
+            message = if (installedNow) "$pkg → 프로필 ${userId}에 설치했습니다." else "복사 설치 실패 (exit ${res.exitCode})",
         )
     }
 
@@ -258,7 +258,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         setLog(
             cmd,
             describe(res),
-            message = if (removed) "$pkg → 프로필 $userId에서 삭제했습니다." else "삭제 실패 (exit ${res.exitCode})",
+            message = if (removed) "$pkg → 프로필 ${userId}에서 삭제했습니다." else "삭제 실패 (exit ${res.exitCode})",
         )
     }
 
