@@ -1,0 +1,563 @@
+package com.pzlab.dualappinstaller.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pzlab.dualappinstaller.BuildConfig
+import com.pzlab.dualappinstaller.R
+import com.pzlab.dualappinstaller.UiState
+import com.pzlab.dualappinstaller.core.AppEntry
+import com.pzlab.dualappinstaller.core.PICKLE_PACKAGE
+import com.pzlab.dualappinstaller.core.SSAID_NOTICE
+import com.pzlab.dualappinstaller.core.ShizukuStatus
+import com.pzlab.dualappinstaller.core.ShizukuStatusText
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(
+    state: UiState,
+    onRefresh: () -> Unit,
+    onRequestPermission: () -> Unit,
+    onSelectUser: (Int) -> Unit,
+    onQueryChange: (String) -> Unit,
+    onCopyInstall: (String) -> Unit,
+    onLaunch: (String) -> Unit,
+    onDelete: (String) -> Unit,
+    onDismissSsaid: () -> Unit,
+    onDismissMessage: () -> Unit,
+) {
+    var deleteCandidate by remember { mutableStateOf<AppEntry?>(null) }
+    var showHelp by remember { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("듀얼앱 설치기", fontWeight = FontWeight.Bold)
+                        Text(
+                            "v${BuildConfig.VERSION_NAME}-${BuildConfig.BUILD_DATE}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showHelp = true }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_help_outline),
+                            contentDescription = "도움말",
+                        )
+                    }
+                    IconButton(onClick = onRefresh, enabled = state.busyPackage == null) {
+                        Icon(Icons.Default.Refresh, contentDescription = "새로고침")
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 12.dp),
+        ) {
+            StatusBar(state, onRequestPermission)
+            Spacer(Modifier.height(8.dp))
+            TargetProfileCard(state, onRefresh, onSelectUser)
+            if (state.ssaidWarning) {
+                Spacer(Modifier.height(8.dp))
+                SsaidWarningCard(onDismissSsaid)
+            }
+            state.message?.let { msg ->
+                Spacer(Modifier.height(8.dp))
+                MessageCard(msg, onDismissMessage)
+            }
+            Spacer(Modifier.height(8.dp))
+            SearchField(state.query, onQueryChange)
+            if (state.busyLabel != null) {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp),
+                )
+            }
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(vertical = 8.dp),
+            ) {
+                when {
+                    state.apps.isEmpty() -> item { EmptyAppsHint() }
+                    state.filteredApps.isEmpty() -> item { Text("검색 결과가 없습니다.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    else -> items(state.filteredApps, key = { it.packageName }) { app ->
+                        AppRow(
+                            app = app,
+                            installed = state.installedPackages.contains(app.packageName),
+                            enabled = state.serviceReady && state.selectedUserId != null && state.busyPackage == null,
+                            busy = state.busyPackage == app.packageName,
+                            targetUserId = state.selectedUserId,
+                            onCopyInstall = { onCopyInstall(app.packageName) },
+                            onLaunch = { onLaunch(app.packageName) },
+                            onDelete = { deleteCandidate = app },
+                        )
+                    }
+                }
+            }
+            LogPanel(state)
+        }
+    }
+
+    deleteCandidate?.let { app ->
+        AlertDialog(
+            onDismissRequest = { deleteCandidate = null },
+            title = { Text("프로필에서 삭제") },
+            text = {
+                Text("${app.label} (${app.packageName})을(를) 프로필 ${state.selectedUserId ?: 0}에서 삭제할까요?\n메인 프로필의 앱은 그대로 유지됩니다.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDelete(app.packageName)
+                        deleteCandidate = null
+                    },
+                ) {
+                    Text("삭제", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteCandidate = null }) { Text("취소") }
+            },
+        )
+    }
+
+    if (showHelp) {
+        HelpDialog(onDismiss = { showHelp = false })
+    }
+}
+
+@Composable
+private fun StatusBar(state: UiState, onRequestPermission: () -> Unit) {
+    val (dot, title, hint) = when (state.shizukuStatus) {
+        ShizukuStatus.NOT_INSTALLED -> Triple(
+            MaterialTheme.colorScheme.error,
+            ShizukuStatusText.title(ShizukuStatus.NOT_INSTALLED),
+            ShizukuStatusText.hint(ShizukuStatus.NOT_INSTALLED, state.serviceReady),
+        )
+        ShizukuStatus.NOT_RUNNING -> Triple(
+            MaterialTheme.colorScheme.error,
+            ShizukuStatusText.title(ShizukuStatus.NOT_RUNNING),
+            ShizukuStatusText.hint(ShizukuStatus.NOT_RUNNING, state.serviceReady),
+        )
+        ShizukuStatus.PERMISSION_REQUIRED -> Triple(
+            Color(0xFFE59A00),
+            ShizukuStatusText.title(ShizukuStatus.PERMISSION_REQUIRED),
+            ShizukuStatusText.hint(ShizukuStatus.PERMISSION_REQUIRED, state.serviceReady),
+        )
+        ShizukuStatus.READY -> Triple(
+            Color(0xFF2E9E5B),
+            ShizukuStatusText.title(ShizukuStatus.READY, state.uid),
+            ShizukuStatusText.hint(ShizukuStatus.READY, state.serviceReady),
+        )
+    }
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(dot),
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.SemiBold)
+                Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (state.shizukuStatus == ShizukuStatus.PERMISSION_REQUIRED) {
+                Button(
+                    onClick = onRequestPermission,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Text("권한 요청")
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TargetProfileCard(state: UiState, onRefresh: () -> Unit, onSelectUser: (Int) -> Unit) {
+    Card {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("대상 프로필", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                OutlinedButton(
+                    onClick = onRefresh,
+                    enabled = state.busyPackage == null,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("새로고침")
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            if (state.users.isEmpty()) {
+                Text(
+                    "DUAL_APP 프로필이 아직 감지되지 않았습니다.\n삼성 설정 → 듀얼 메신저에서 앱을 하나 켜면 프로필이 생성됩니다.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.users.forEach { user ->
+                        FilterChip(
+                            selected = user.id == state.selectedUserId,
+                            onClick = { onSelectUser(user.id) },
+                            label = { Text("${if (user.isDualApp) "DUAL_APP" else user.name} (${user.id})") },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SsaidWarningCard(onDismiss: () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                SSAID_NOTICE,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onDismiss) { Text("닫기") }
+        }
+    }
+}
+
+@Composable
+private fun MessageCard(message: String, onDismiss: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                message,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onDismiss) { Text("닫기") }
+        }
+    }
+}
+
+@Composable
+private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        placeholder = { Text("앱 이름 · 패키지 검색") },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        shape = RoundedCornerShape(12.dp),
+    )
+}
+
+@Composable
+private fun EmptyAppsHint() {
+    Text(
+        "표시할 사용자 앱이 없습니다.",
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall,
+    )
+}
+
+@Composable
+private fun AppRow(
+    app: AppEntry,
+    installed: Boolean,
+    enabled: Boolean,
+    busy: Boolean,
+    targetUserId: Int?,
+    onCopyInstall: () -> Unit,
+    onLaunch: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val pinned = app.packageName == PICKLE_PACKAGE
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = if (pinned) {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+            } else {
+                MaterialTheme.colorScheme.surface
+            },
+        ),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (pinned) {
+                            Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(4.dp)) {
+                                Text(
+                                    "고정",
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    fontSize = 10.sp,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text(
+                            app.label,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Text(
+                        app.packageName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (busy) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                } else {
+                    StatusBadge(installed, targetUserId)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val compact = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                FilledTonalButton(onClick = onCopyInstall, enabled = enabled, contentPadding = compact) {
+                    Text("복사 설치")
+                }
+                if (installed) {
+                    FilledTonalButton(onClick = onLaunch, enabled = enabled, contentPadding = compact) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(2.dp))
+                        Text("실행")
+                    }
+                    OutlinedButton(onClick = onDelete, enabled = enabled, contentPadding = compact) {
+                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(2.dp))
+                        Text("삭제")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusBadge(installed: Boolean, targetUserId: Int?) {
+    val text = when {
+        targetUserId == null -> "프로필 미선택"
+        installed -> "설치됨 · ${targetUserId}"
+        else -> "미설치 · ${targetUserId}"
+    }
+    val background = if (installed) Color(0xFF2E9E5B).copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant
+    val foreground = if (installed) Color(0xFF2E9E5B) else MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(color = background, shape = RoundedCornerShape(50)) {
+        Text(
+            text,
+            color = foreground,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+    }
+}
+
+@Composable
+private fun LogPanel(state: UiState) {
+    val scroll = rememberScrollState()
+    LaunchedEffect(state.logText) {
+        scroll.scrollTo(scroll.maxValue)
+    }
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+    ) {
+        Column(Modifier.padding(10.dp)) {
+            Text(
+                state.logTitle.ifBlank { "실행 로그" },
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(4.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 130.dp)
+                    .verticalScroll(scroll),
+            ) {
+                Text(
+                    state.logText.ifBlank { "명령을 실행하면 여기에 출력이 표시됩니다." },
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HelpDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_help_outline),
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("도움말", fontWeight = FontWeight.Bold)
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 440.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                HelpSection(
+                    heading = "1. 사전 준비",
+                    body = "무선 디버깅 ON → Shizuku 앱 실행 → 이 앱에서 Shizuku 권한 허용.\n설치·실행을 끝낸 뒤에는 무선 디버깅을 꺼도 그대로 유지됩니다.",
+                )
+                HelpSection(
+                    heading = "2. DUAL_APP 유저 자동 탐지",
+                    body = "삼성 듀얼 메신저로 만든 공간(95, 96, 97…)을 자동으로 선택합니다.\n다른 프로필(10 Island 등)도 칩을 눌러 전환할 수 있습니다.",
+                )
+                HelpSection(
+                    heading = "3. 복사 설치 / 실행 / 삭제",
+                    body = "• 복사 설치 — 메인(0)에 깔린 앱을 선택한 공간에 그대로 복사 (pm install-existing)\n" +
+                        "• 실행 — 해당 공간의 앱을 바로 실행\n" +
+                        "• 삭제 — 선택한 공간의 앱만 제거 (메인 앱은 유지)",
+                )
+                HelpSection(
+                    heading = "4. 0.1초 튕김(SSAID 크래시) 대처",
+                    body = "삼성 설정 → 유용한 기능 → 듀얼 메신저 전부 OFF → 재부팅 → 메신저 1개만 ON으로 새 번호(96, 97…) 생성 후 다시 복사 설치.",
+                )
+                HelpSection(
+                    heading = "5. 재발 방지 팁",
+                    body = "• 기준 메신저 OFF 금지\n• vending 등 불필요한 시스템 앱 추가 금지\n• 업데이트는 메인(0)에서만 진행",
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("닫기") }
+        },
+    )
+}
+
+@Composable
+private fun HelpSection(heading: String, body: String) {
+    Column {
+        Text(heading, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(2.dp))
+        Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}

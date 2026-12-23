@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Back tile (main profile) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.55"
+        android:pathData="M32,30h20a8,8 0 0 1 8,8v20a8,8 0 0 1 -8,8h-20a8,8 0 0 1 -8,-8v-20a8,8 0 0 1 8,-8z" />
+    <!-- Front tile (DUAL_APP profile) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M52,42h22a8,8 0 0 1 8,8v22a8,8 0 0 1 -8,8h-22a8,8 0 0 1 -8,-8v-22a8,8 0 0 1 8,-8z" />
+    <!-- Copy arrow inside the front tile -->
+    <path
+        android:fillColor="#1E5AA8"
+        android:pathData="M57,58h12l-4,-4 2.5,-2.5 8.5,8.5 -8.5,8.5 -2.5,-2.5 4,-4h-12z" />
+</vector>
