@@ -8,7 +8,6 @@ import com.pzlab.dualappinstaller.core.InstalledPackagesParser
 import com.pzlab.dualappinstaller.core.PinnedAppsLogic
 import com.pzlab.dualappinstaller.core.PmUsersParser
 import com.pzlab.dualappinstaller.core.ResolveActivityParser
-import com.pzlab.dualappinstaller.core.SSAID_NOTICE
 import com.pzlab.dualappinstaller.core.ShizukuStatus
 import com.pzlab.dualappinstaller.core.ShellResult
 import com.pzlab.dualappinstaller.core.SsaidCrashDetector
@@ -263,7 +262,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             append(describe(startRes)).append("\n\n")
             append("$ ").append(logCmd).append('\n')
             append(newLines.joinToString("\n").ifBlank { "(새 로그 없음)" })
-            if (crash) append("\n\n").append(SSAID_NOTICE)
         }
         setLog(
             title = startCmd,
