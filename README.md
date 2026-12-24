@@ -2,6 +2,7 @@
 
 Shizuku(`uid=2000 shell`)를 이용해 **삼성 듀얼 메신저(DUAL_APP) 프로필**에 메인 프로필의 앱을
 터미널 입력 없이 한 번에 복사 설치·실행·삭제하는 가벼운 안드로이드 앱입니다.
+v1.0.5부터는 Island·ADB 없이 **안드로이드 업무 프로필(관리 프로필)** 을 직접 만들고 관리할 수 있습니다.
 
 - 패키지: `com.pzlab.dualappinstaller`
 - 최소 지원: Android 8.0 (API 26) / target 35
@@ -23,13 +24,21 @@ Shizuku(`uid=2000 shell`)를 이용해 **삼성 듀얼 메신저(DUAL_APP) 프�
    - `설치 시 자동 고정`(기본 ON) — 복사 설치 성공 시 상단 고정
    - `삭제 시 자동 해제`(기본 OFF) — 프로필에서 삭제 성공 시 상단 고정 해제
    - `실행 로그 표시`(기본 OFF) — 홈 화면의 실행 로그 패널 표시 여부
-9. **앱 업데이트 (GitHub Releases)** — 설정 화면의 `앱 업데이트`에서 현재 버전(`v1.0.4-261224`, versionCode 5)을 보여 주고 `업데이트 확인`으로 공개 저장소 `Pzsx/dualapp-installer`의 `releases/latest`를 확인합니다. 새 버전이 있으면 릴리스 노트와 함께 `다운로드 및 설치`, 최신 버전이면 `최신 버전 다시 받기`로 재설치할 수 있습니다. 실제 다운로드 진행률(`%`, 받은 용량 / 전체 MB)을 표시하고 완료 시 100% 상태를 유지하며, `cacheDir/updates/<file>.apk`에 저장해 `FileProvider`로 안드로이드 설치 화면(`ACTION_VIEW` + `application/vnd.android.package-archive`)을 엽니다. `앱 설치 허용`이 꺼져 있으면 `ACTION_MANAGE_UNKNOWN_APP_SOURCES` 설정을 대신 엽니다. 추가 권한: `INTERNET`, `REQUEST_INSTALL_PACKAGES`.
+9. **앱 업데이트 (GitHub Releases)** — 설정 화면의 `앱 업데이트`에서 현재 버전(`v1.0.5-261224`, versionCode 6)을 보여 주고 `업데이트 확인`으로 공개 저장소 `Pzsx/dualapp-installer`의 `releases/latest`를 확인합니다. 새 버전이 있으면 릴리스 노트와 함께 `다운로드 및 설치`, 최신 버전이면 `최신 버전 다시 받기`로 재설치할 수 있습니다. 실제 다운로드 진행률(`%`, 받은 용량 / 전체 MB)을 표시하고 완료 시 100% 상태를 유지하며, `cacheDir/updates/<file>.apk`에 저장해 `FileProvider`로 안드로이드 설치 화면(`ACTION_VIEW` + `application/vnd.android.package-archive`)을 엽니다. `앱 설치 허용`이 꺼져 있으면 `ACTION_MANAGE_UNKNOWN_APP_SOURCES` 설정을 대신 엽니다. 추가 권한: `INTERNET`, `REQUEST_INSTALL_PACKAGES`.
+10. **업무 프로필 만들기 · 삭제 (v1.0.5)** — ⚙ 설정 화면의 `업무 프로필` 영역에서 현재 상태를 확인합니다.
+    - 상태 표시: `pm list users` 플래그(`FLAG_MANAGED_PROFILE = 0x20`)와 `UserManager.getUserProfiles()` / `UserManager.isManagedProfile()`로 감지하며 user id를 `10`으로 고정하지 않습니다. 오너(0)·Secure Folder(150)·`DUAL_APP`은 제외하고, 이미 업무 프로필(Island 등)이 있으면 `이미 업무 프로필이 있습니다 (user 10 · Island)`처럼 그대로 보여 줍니다.
+    - `업무 프로필 만들기` — 업무 프로필이 없고 OS가 허용할 때(`PackageManager.FEATURE_MANAGED_USERS`, `DevicePolicyManager.isProvisioningAllowed(ACTION_PROVISION_MANAGED_PROFILE)`) 시스템 업무 프로필 설정 화면(`DevicePolicyManager.ACTION_PROVISION_MANAGED_PROFILE` + `EXTRA_PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME` → `WorkProfileAdminReceiver`)을 엽니다. 승인은 시스템 확인 화면에서 한 번만 합니다.
+    - 시스템이 새 프로필을 만들면서 이 앱을 프로필에 복사하고 `WorkProfileAdminReceiver`를 프로필 소유자(profile owner)로 지정합니다. 프로필 안에서 `ACTION_PROVISIONING_SUCCESSFUL`(`ProvisioningSuccessActivity`) / `ACTION_PROFILE_PROVISIONING_COMPLETE`(`WorkProfileAdminReceiver`)를 받아 `setProfileName("업무 프로필")`·`setProfileEnabled()`로 프로필을 활성화합니다.
+    - 만든 프로필은 홈 화면 대상 프로필 칩 `업무 프로필 (10)`(OS가 배정한 id)로 바로 선택해 복사 설치할 수 있습니다.
+    - `업무 프로필 삭제` — 이 앱이 만든 프로필(`ownedByThisApp`)에만 표시되며, 확인 대화상자 후 Shizuku 셸의 `pm remove-user <id>`로 삭제합니다. Shizuku가 없거나 삭제에 실패하면 `설정 → 계정 및 백업 → 계정 관리 → 업무 탭 → 업무 프로필 삭제` 안내와 `계정 설정 열기` 버튼을 보여 줍니다. 다른 앱이 만든 프로필은 안내만 표시합니다.
+    - 업무 프로필은 기기당 하나만 만들 수 있고, 이 앱을 삭제하거나 프로필을 삭제하면 함께 제거됩니다. 추가 매니페스트: `WorkProfileAdminReceiver`(`BIND_DEVICE_ADMIN`, `res/xml/device_admin.xml`, `DEVICE_ADMIN_ENABLED`·`PROFILE_PROVISIONING_COMPLETE`), `ProvisioningSuccessActivity`(`PROVISIONING_SUCCESSFUL`, `BIND_DEVICE_ADMIN`), `<queries>`의 `PROVISION_MANAGED_PROFILE`.
 
 ## 구조
 
 - `ShizukuController` — Shizuku 바인더/권한 리스너와 `Shizuku.bindUserService`로 셸 UserService 바인딩.
 - `ShellUserService` — Shizuku 셸 프로세스(`uid=2000`)에서 `ProcessBuilder("/system/bin/sh", "-c", ...)`로 명령 실행. AIDL: `IUserService.aidl`.
-- `core/` — 순수 로직·파서(단위 테스트 대상): `PmUsersParser`, `InstalledPackagesParser`, `ResolveActivityParser`, `SsaidCrashDetector`, `ShellOutput`, `PinnedAppsLogic`, `UpdateLogic`.
+- `core/` — 순수 로직·파서(단위 테스트 대상): `PmUsersParser`, `InstalledPackagesParser`, `ResolveActivityParser`, `SsaidCrashDetector`, `ShellOutput`, `PinnedAppsLogic`, `UpdateLogic`, `WorkProfileLogic`(업무 프로필 플래그·상태·문구).
+- `workprofile/` — `WorkProfileManager`(`DevicePolicyManager`/`UserManager` 상태 읽기, 프로비저닝 인텐트, 프로필 활성화), `WorkProfileAdminReceiver`(프로필 소유자 device admin), `ProvisioningSuccessActivity`(프로비저닝 완료 처리).
 - `update/` — `UpdateChecker`(GitHub `releases/latest` 조회·APK 다운로드, `HttpURLConnection`), `UpdateInstaller`(`FileProvider` + 시스템 설치 화면), `UpdateState`/`DownloadProgress`.
 - `SettingsStore` — ⚙ 설정 토글(`dualapp_settings` SharedPreferences).
 - `MainViewModel` / `ui/HomeScreen.kt` / `ui/SettingsScreen.kt` — 상태·명령 실행·Compose 화면.
@@ -50,6 +59,9 @@ GitHub Actions(`.github/workflows/build-apk.yml` → `scripts/ci-build.sh`, `scr
 
 1. Shizuku 앱 설치 → 무선 디버깅 ON → Shizuku 서비스 시작
 2. 이 앱에서 `권한 요청` → 허용
-3. 대상 프로필(DUAL_APP) 선택 → 앱 목록에서 `복사 설치` → `실행`
+3. 대상 프로필(DUAL_APP 또는 업무 프로필) 선택 → 앱 목록에서 `복사 설치` → `실행`
+
+> 업무 프로필 **만들기/활성화**는 Shizuku 없이도 됩니다(안드로이드 표준 프로비저닝 + device admin). 프로필 안으로 앱을 복사 설치하려면 Shizuku 셸이 필요합니다.
+> 업무 프로필 삭제는 Shizuku가 연결되어 있으면 앱에서 바로 하고, 아니면 설정 → 계정 및 백업 → 계정 관리 → 업무 탭 → 업무 프로필 삭제를 안내합니다.
 
 > 무선 디버깅은 설치·실행이 끝난 뒤 꺼도 Shizuku가 재부팅 전까지 유지됩니다. 재부팅 뒤에는 Shizuku를 다시 시작해야 합니다.

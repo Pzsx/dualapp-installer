@@ -1,8 +1,10 @@
 package com.pzlab.dualappinstaller
 
 import android.app.Application
+import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.pzlab.dualappinstaller.core.AndroidUser
 import com.pzlab.dualappinstaller.core.AppEntry
 import com.pzlab.dualappinstaller.core.InstalledPackagesParser
 import com.pzlab.dualappinstaller.core.PinnedAppsLogic
@@ -13,10 +15,13 @@ import com.pzlab.dualappinstaller.core.ShellResult
 import com.pzlab.dualappinstaller.core.SsaidCrashDetector
 import com.pzlab.dualappinstaller.core.UpdateLogic
 import com.pzlab.dualappinstaller.core.UserChip
+import com.pzlab.dualappinstaller.core.WorkProfileLogic
+import com.pzlab.dualappinstaller.core.WorkProfileStatus
 import com.pzlab.dualappinstaller.update.DownloadProgress
 import com.pzlab.dualappinstaller.update.UpdateChecker
 import com.pzlab.dualappinstaller.update.UpdateInstaller
 import com.pzlab.dualappinstaller.update.UpdateState
+import com.pzlab.dualappinstaller.workprofile.WorkProfileManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -48,6 +53,8 @@ data class UiState(
     val settings: AppSettings = AppSettings(),
     val screen: AppScreen = AppScreen.HOME,
     val updateState: UpdateState = UpdateState.Idle,
+    val workProfile: WorkProfileStatus = WorkProfileStatus(),
+    val workProfileBusy: Boolean = false,
 ) {
     val filteredApps: List<AppEntry>
         get() = PinnedAppsLogic.visibleApps(apps, pinnedPackages, query)
@@ -69,6 +76,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val appVersion: String get() = BuildConfig.VERSION_NAME
     private val updateUserAgent: String get() = UpdateLogic.userAgent(appVersion)
 
+    /** Latest `pm list users` output (empty until the Shizuku shell service has answered). */
+    private var pmUsers: List<AndroidUser> = emptyList()
+
     private val controller = ShizukuController(
         context = application,
         onStatusChanged = { status, uid ->
@@ -83,10 +93,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         loadLocalApps()
         controller.start()
+        refreshWorkProfile()
     }
 
     fun onAppResumed() {
         controller.refreshStatus()
+        refreshWorkProfile()
+        // Refresh the profile list too: a work profile may have been created or removed while
+        // this app was in the background (system provisioning screen, Settings).
+        if (_state.value.serviceReady && _state.value.busyPackage == null) {
+            viewModelScope.launch { refreshFromShell(silent = true) }
+        }
     }
 
     fun requestShizukuPermission() = controller.requestPermission()
@@ -139,6 +156,128 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (next == current) return
         settingsStore.save(next)
         _state.update { it.copy(settings = next) }
+    }
+
+    // --- Work profile (managed profile) ---
+
+    private fun refreshWorkProfile(users: List<AndroidUser>? = null) {
+        val app = getApplication<Application>()
+        val knownUsers = users ?: pmUsers
+        val facts = WorkProfileManager.collectFacts(app)
+        var ownedId = settingsStore.loadOwnedWorkProfileId()
+        val status = WorkProfileLogic.resolve(knownUsers, facts, ownedId)
+        if (status.present && status.userId != null) {
+            if (settingsStore.isWorkProfileOwnershipPending()) {
+                settingsStore.saveOwnedWorkProfileId(status.userId)
+                settingsStore.setWorkProfileOwnershipPending(false)
+                ownedId = status.userId
+            } else if (ownedId != null && ownedId != status.userId) {
+                // A different work profile now exists (ours was removed and another app made one).
+                settingsStore.saveOwnedWorkProfileId(null)
+                ownedId = null
+            }
+        } else if (!status.present && ownedId != null && knownUsers.isNotEmpty()) {
+            // The profile we created is gone (removed in Settings or by another app).
+            settingsStore.saveOwnedWorkProfileId(null)
+            ownedId = null
+        }
+        val finalStatus = if (status.present && status.userId != null) {
+            status.copy(ownedByThisApp = ownedId == status.userId)
+        } else {
+            status
+        }
+        _state.update { it.copy(workProfile = finalStatus) }
+    }
+
+    /**
+     * Returns the system provisioning intent when creating a work profile is possible right now;
+     * otherwise shows why in the message card and returns null.
+     */
+    fun requestWorkProfileProvisioning(): Intent? {
+        refreshWorkProfile()
+        val app = getApplication<Application>()
+        val status = _state.value.workProfile
+        val error = when {
+            !status.supported -> WorkProfileLogic.UNSUPPORTED_HINT
+            status.present -> "이미 업무 프로필이 있습니다. 기기에는 업무 프로필을 하나만 만들 수 있습니다."
+            !status.provisioningAllowed -> "지금은 업무 프로필을 만들 수 없습니다. ${WorkProfileLogic.BLOCKED_HINT}"
+            else -> null
+        }
+        if (error != null) {
+            _state.update { it.copy(message = error) }
+            return null
+        }
+        val intent = WorkProfileManager.provisioningIntent(app)
+        if (intent.resolveActivity(app.packageManager) == null) {
+            _state.update { it.copy(message = "이 기기에서 업무 프로필 설정 화면을 찾을 수 없습니다.") }
+            return null
+        }
+        _state.update { it.copy(workProfileBusy = true, message = null) }
+        return intent
+    }
+
+    fun onWorkProfileLaunchFailed(detail: String) {
+        _state.update {
+            it.copy(
+                workProfileBusy = false,
+                message = "업무 프로필 설정 화면을 열지 못했습니다" +
+                    if (detail.isBlank()) "" else ": $detail",
+            )
+        }
+    }
+
+    fun onWorkProfileProvisioningResult(resultOk: Boolean) {
+        _state.update { it.copy(workProfileBusy = false) }
+        if (resultOk) settingsStore.setWorkProfileOwnershipPending(true)
+        viewModelScope.launch {
+            if (resultOk) delay(800)
+            refreshFromShell(silent = true)
+            refreshWorkProfile()
+            val status = _state.value.workProfile
+            _state.update { it.copy(message = WorkProfileLogic.provisioningResultMessage(resultOk, status)) }
+        }
+    }
+
+    /** Removes the work profile this app created (only when ownedByThisApp), via Shizuku shell. */
+    fun deleteOwnWorkProfile() {
+        val st = _state.value
+        val wp = st.workProfile
+        val userId = wp.userId
+        if (!wp.present || !wp.ownedByThisApp || userId == null) {
+            _state.update { it.copy(message = WorkProfileLogic.notOwnedDeleteMessage()) }
+            return
+        }
+        if (st.workProfileBusy || st.busyPackage != null) return
+        if (!st.serviceReady) {
+            _state.update { it.copy(message = WorkProfileLogic.DELETE_NEEDS_SHIZUKU_MESSAGE) }
+            return
+        }
+        _state.update { it.copy(workProfileBusy = true) }
+        viewModelScope.launch {
+            val cmd = "pm remove-user $userId"
+            try {
+                val res = controller.run(cmd)
+                delay(600)
+                refreshFromShell(silent = true)
+                refreshWorkProfile()
+                if (!_state.value.workProfile.present) {
+                    settingsStore.saveOwnedWorkProfileId(null)
+                    settingsStore.setWorkProfileOwnershipPending(false)
+                    setLog(cmd, describe(res), message = WorkProfileLogic.deleteSuccessMessage(userId))
+                } else {
+                    setLog(cmd, describe(res), message = WorkProfileLogic.DELETE_FAILED_MESSAGE)
+                }
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                setLog(
+                    "업무 프로필 삭제 오류",
+                    "${t.javaClass.name}: ${t.message ?: ""}",
+                    message = WorkProfileLogic.DELETE_FAILED_MESSAGE,
+                )
+            } finally {
+                _state.update { it.copy(workProfileBusy = false) }
+            }
+        }
     }
 
     // --- GitHub Releases updater ---
@@ -273,7 +412,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(busyLabel = "프로필 확인 중") }
         try {
             val usersRes = controller.run("pm list users")
-            val candidates = PmUsersParser.candidates(PmUsersParser.parse(usersRes.output))
+            val allUsers = PmUsersParser.parse(usersRes.output)
+            pmUsers = allUsers
+            refreshWorkProfile(allUsers)
+            val candidates = PmUsersParser.candidates(allUsers)
             val chips = PmUsersParser.chips(candidates)
             val current = _state.value.selectedUserId
             val selected = if (candidates.any { it.id == current }) {
@@ -288,7 +430,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         installedPackages = emptySet(),
                         logTitle = "pm list users",
                         logText = describe(usersRes),
-                        message = "DUAL_APP 프로필이 감지되지 않았습니다. 삼성 설정 → 듀얼 메신저에서 앱을 하나 켜 주세요.",
+                        message = if (silent) it.message else "DUAL_APP 프로필이 감지되지 않았습니다. 삼성 설정 → 듀얼 메신저에서 앱을 하나 켜 주세요.",
                     )
                 }
                 return

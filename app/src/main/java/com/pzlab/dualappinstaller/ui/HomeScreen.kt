@@ -75,6 +75,7 @@ import com.pzlab.dualappinstaller.core.AppEntry
 import com.pzlab.dualappinstaller.core.SSAID_NOTICE
 import com.pzlab.dualappinstaller.core.ShizukuStatus
 import com.pzlab.dualappinstaller.core.ShizukuStatusText
+import com.pzlab.dualappinstaller.core.WorkProfileLogic
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -332,7 +333,7 @@ private fun TargetProfileCard(
             Spacer(Modifier.height(4.dp))
             if (state.users.isEmpty()) {
                 Text(
-                    "DUAL_APP 프로필이 아직 감지되지 않았습니다.\n삼성 설정 → 듀얼 메신저에서 앱을 하나 켜면 프로필이 생성됩니다.",
+                    "DUAL_APP 프로필이 아직 감지되지 않았습니다.\n삼성 설정 → 듀얼 메신저에서 앱을 하나 켜면 프로필이 생성됩니다.\n⚙ 설정의 [업무 프로필]에서 업무 프로필을 직접 만들 수도 있습니다.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -351,7 +352,7 @@ private fun TargetProfileCard(
                         FilterChip(
                             selected = user.id == state.selectedUserId,
                             onClick = { onSelectUser(user.id) },
-                            label = { Text("${if (user.isDualApp) "DUAL_APP" else user.name} (${user.id})") },
+                            label = { Text(WorkProfileLogic.chipLabel(user)) },
                         )
                     }
                 }
@@ -700,14 +701,22 @@ private fun HelpDialog(onDismiss: () -> Unit) {
                     body = "삼성 설정 → 유용한 기능 → 듀얼 메신저 전부 OFF → 재부팅 → 메신저 1개만 ON으로 새 번호(96, 97…) 생성 후 다시 복사 설치.",
                 )
                 HelpSection(
-                    heading = "6. 설정(⚙) · 앱 업데이트",
-                    body = "• ⚙ 설정 — 설치 시 자동 고정 · 삭제 시 자동 해제 · 실행 로그 표시를 켜고 끕니다\n" +
+                    heading = "6. 업무 프로필 만들기",
+                    body = "• ⚙ 설정 → [업무 프로필]에서 상태를 확인하고 [업무 프로필 만들기] — Island나 ADB 없이 안드로이드 표준 업무 프로필(관리 프로필)을 만듭니다. 확인 화면에서 한 번 허용하면 됩니다\n" +
+                        "• 만든 프로필은 대상 프로필 칩 [업무 프로필 (10)]에 나타나 바로 복사 설치할 수 있습니다\n" +
+                        "• 기기당 하나만 만들 수 있고, 이미 다른 앱(Island 등)이 만든 업무 프로필이 있으면 그것이 표시됩니다\n" +
+                        "• 이 앱이 만든 업무 프로필은 [업무 프로필 삭제]로 지울 수 있고, 이 앱을 삭제해도 업무 프로필은 함께 제거됩니다\n" +
+                        "• 다른 앱이 만든 프로필 삭제는 설정 → 계정 및 백업 → 계정 관리 → 업무 탭 → 업무 프로필 삭제",
+                )
+                HelpSection(
+                    heading = "7. 설정(⚙) · 앱 업데이트",
+                    body = "• ⚙ 설정 — 업무 프로필 · 설치 시 자동 고정 · 삭제 시 자동 해제 · 실행 로그 표시\n" +
                         "• 앱 업데이트 — [업데이트 확인]으로 GitHub Releases 최신 버전을 확인하고 [다운로드 및 설치]\n" +
                         "• 최신 버전일 때도 [최신 버전 다시 받기]로 재설치할 수 있습니다\n" +
                         "• 처음 설치할 때는 ‘앱 설치 허용’을 켜야 설치 화면이 열립니다",
                 )
                 HelpSection(
-                    heading = "7. 재발 방지 팁",
+                    heading = "8. 재발 방지 팁",
                     body = "• 기준 메신저 OFF 금지\n• vending 등 불필요한 시스템 앱 추가 금지\n• 업데이트는 메인(0)에서만 진행",
                 )
             }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,6 +35,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.pzlab.dualappinstaller.BuildConfig
 import com.pzlab.dualappinstaller.UiState
 import com.pzlab.dualappinstaller.core.UpdateLogic
+import com.pzlab.dualappinstaller.core.WorkProfileLogic
 import com.pzlab.dualappinstaller.update.DownloadProgress
 import com.pzlab.dualappinstaller.update.UpdateState
 
@@ -62,6 +68,9 @@ fun SettingsScreen(
     onDownloadUpdate: () -> Unit,
     onInstallDownloaded: () -> Unit,
     onDismissMessage: () -> Unit,
+    onCreateWorkProfile: () -> Unit,
+    onDeleteWorkProfile: () -> Unit,
+    onOpenAccountSettings: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
 
@@ -98,6 +107,14 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             state.message?.let { msg -> SettingsMessageCard(msg, onDismissMessage) }
+
+            SettingsSectionTitle("업무 프로필")
+            WorkProfileCard(
+                state = state,
+                onCreateWorkProfile = onCreateWorkProfile,
+                onDeleteWorkProfile = onDeleteWorkProfile,
+                onOpenAccountSettings = onOpenAccountSettings,
+            )
 
             SettingsSectionTitle("동작")
             Card {
@@ -172,6 +189,106 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun WorkProfileCard(
+    state: UiState,
+    onCreateWorkProfile: () -> Unit,
+    onDeleteWorkProfile: () -> Unit,
+    onOpenAccountSettings: () -> Unit,
+) {
+    var confirmDelete by remember { mutableStateOf(false) }
+    val wp = state.workProfile
+    val busy = state.workProfileBusy || state.busyPackage != null
+
+    Card {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column {
+                Text(
+                    WorkProfileLogic.statusTitle(wp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (wp.present) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+                WorkProfileLogic.statusDetail(wp)?.let { detail ->
+                    Text(
+                        detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            SettingsHint(WorkProfileLogic.statusHint(wp))
+            if (state.workProfileBusy) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                SettingsHint("업무 프로필 설정을 처리하는 중…")
+            }
+            when {
+                wp.canCreate -> {
+                    Button(
+                        onClick = onCreateWorkProfile,
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("업무 프로필 만들기")
+                    }
+                }
+                wp.present && wp.ownedByThisApp -> {
+                    OutlinedButton(
+                        onClick = { confirmDelete = true },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("업무 프로필 삭제")
+                    }
+                }
+                wp.present || !wp.supported -> Unit
+                else -> {
+                    OutlinedButton(
+                        onClick = onOpenAccountSettings,
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("계정 설정 열기")
+                    }
+                }
+            }
+            HorizontalDivider()
+            SettingsHint(WorkProfileLogic.COMMON_HINT)
+        }
+    }
+
+    if (confirmDelete) {
+        val userId = wp.userId
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("업무 프로필 삭제") },
+            text = {
+                Text(
+                    "이 앱이 만든 업무 프로필" + (userId?.let { " (user $it)" } ?: "") +
+                        "을 삭제할까요?\n업무 프로필 안의 모든 앱과 데이터가 삭제되며 되돌릴 수 없습니다."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDelete = false
+                        onDeleteWorkProfile()
+                    },
+                ) {
+                    Text("삭제", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text("취소") }
+            },
+        )
     }
 }
 

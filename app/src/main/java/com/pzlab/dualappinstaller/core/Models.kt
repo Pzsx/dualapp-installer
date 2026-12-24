@@ -27,7 +27,12 @@ object ShizukuStatusText {
 
 data class AndroidUser(val id: Int, val name: String, val flags: String)
 
-data class UserChip(val id: Int, val name: String, val isDualApp: Boolean)
+data class UserChip(
+    val id: Int,
+    val name: String,
+    val isDualApp: Boolean,
+    val isWorkProfile: Boolean = false,
+)
 
 data class ShellResult(val exitCode: Int, val output: String) {
     val isSuccess: Boolean get() = exitCode == 0
