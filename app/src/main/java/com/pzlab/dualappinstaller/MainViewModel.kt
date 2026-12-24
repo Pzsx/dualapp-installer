@@ -12,6 +12,7 @@ import com.pzlab.dualappinstaller.core.ShizukuStatus
 import com.pzlab.dualappinstaller.core.ShellResult
 import com.pzlab.dualappinstaller.core.SsaidCrashDetector
 import com.pzlab.dualappinstaller.core.UserChip
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -143,6 +144,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     message = if (!silent) "프로필 $selected 기준으로 새로고침했습니다." else it.message,
                 )
             }
+        } catch (t: Throwable) {
+            if (t is CancellationException) throw t
+            setLog(
+                "프로필 확인 오류",
+                "${t.javaClass.name}: ${t.message ?: ""}",
+                message = "프로필 확인 중 오류: ${t.message ?: t.javaClass.simpleName}",
+            )
         } finally {
             _state.update { it.copy(busyLabel = null) }
         }

@@ -2,7 +2,10 @@ package com.pzlab.dualappinstaller.core
 
 /** Parses `pm list users` and picks the Samsung DUAL_APP (dual messenger) user. */
 object PmUsersParser {
-    private val USER_REGEX = Regex("""UserInfo\{(\d+):([^:}]*):([^}]*)}""")
+    // Android's ICU regex engine rejects an unescaped `}` outside a character class, so the
+    // closing brace must be escaped (`\}`). Keep `}` literal inside `[...]` and exclude line
+    // breaks so one UserInfo entry can never span lines.
+    private val USER_REGEX = Regex("""UserInfo\{(\d+):([^:}\r\n]*):([^}\r\n]*)\}""")
 
     fun parse(output: String): List<AndroidUser> =
         USER_REGEX.findAll(output).map { match ->
