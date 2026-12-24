@@ -1,6 +1,7 @@
 package com.pzlab.dualappinstaller.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -576,9 +577,11 @@ private fun StatusBadge(installed: Boolean, targetUserId: Int?) {
 
 @Composable
 private fun LogPanel(state: UiState) {
+    // Collapsed by default so the app list gets the whole screen; tap the header to expand.
+    var expanded by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
-    LaunchedEffect(state.logText) {
-        scroll.scrollTo(scroll.maxValue)
+    LaunchedEffect(state.logText, expanded) {
+        if (expanded) scroll.scrollTo(scroll.maxValue)
     }
     Surface(
         modifier = Modifier
@@ -588,26 +591,53 @@ private fun LogPanel(state: UiState) {
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
     ) {
         Column(Modifier.padding(10.dp)) {
-            Text(
-                state.logTitle.ifBlank { "실행 로그" },
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(4.dp))
-            Box(
-                Modifier
+            Row(
+                modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 130.dp)
-                    .verticalScroll(scroll),
+                    .clickable { expanded = !expanded },
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    state.logText.ifBlank { "명령을 실행하면 여기에 출력이 표시됩니다." },
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp,
+                    "실행 로그",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                 )
+                if (state.logTitle.isNotBlank()) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        state.logTitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = if (expanded) "실행 로그 접기" else "실행 로그 펼치기",
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (expanded) {
+                Spacer(Modifier.height(4.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 130.dp)
+                        .verticalScroll(scroll),
+                ) {
+                    Text(
+                        state.logText.ifBlank { "명령을 실행하면 여기에 출력이 표시됩니다." },
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                    )
+                }
             }
         }
     }

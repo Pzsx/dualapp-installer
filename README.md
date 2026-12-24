@@ -17,7 +17,7 @@ Shizuku(`uid=2000 shell`)를 이용해 **삼성 듀얼 메신저(DUAL_APP) 프�
    - `삭제` → 확인 대화상자 후 `pm uninstall --user <ID> <pkg>` (메인 프로필 앱은 유지, 삭제해도 상단 고정 유지 — 해제는 ★ 버튼으로 직접)
 4. **상단 고정 · 순서 지정** — 복사 설치하면 자동 고정, 해제는 ★ 버튼으로 직접. 고정 앱이 2개 이상이면 `위로`·`아래로` 버튼으로 순서 변경. 고정 목록은 `SharedPreferences`에 저장되며 최초 설치 시에만 `com.pickle.client`가 기본 고정됩니다.
 5. **듀얼 메신저 설정 열기** — `DUAL_APP` 프로필이 없을 때 대상 프로필 카드의 `듀얼 메신저 설정 열기` 버튼으로 삼성 듀얼 메신저 설정 화면을 바로 엽니다(지원되지 않는 기기에서는 일반 설정으로 안전하게 대체).
-6. **결과 로그 · SSAID 크래시 감지** — 명령 출력 표시. 실행 후 1.5초 뒤 `logcat -b events -b crash -d -t 50`에서 `generateSsaidLocked` / `Ssaid settings not accessible` / `IllegalStateException`을 감지하면 전용 경고 카드 하나만 `⚠️ SSAID 크래시 감지: 삼성 설정 → 듀얼 메신저 OFF → 재부팅 → ON으로 새 프로필 생성 필요`를 표시합니다.
+6. **결과 로그 · SSAID 크래시 감지** — 하단 `실행 로그` 패널은 기본 접힘 상태이며, 헤더를 누르면 최근 명령 출력을 펼쳐 표시합니다. 실행 후 1.5초 뒤 `logcat -b events -b crash -d -t 50`에서 `generateSsaidLocked` / `Ssaid settings not accessible` / `IllegalStateException`을 감지하면 전용 경고 카드 하나만 `⚠️ SSAID 크래시 감지: 삼성 설정 → 듀얼 메신저 OFF → 재부팅 → ON으로 새 프로필 생성 필요`를 표시합니다.
 7. **도움말(`?`)** — 상단 바에서 사전 준비·자동 탐지·버튼 설명·상단 고정·SSAID 대처·재발 방지 팁을 간단히 확인.
 
 ## 구조
