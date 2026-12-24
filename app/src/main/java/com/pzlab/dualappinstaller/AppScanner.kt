@@ -3,7 +3,6 @@ package com.pzlab.dualappinstaller
 import android.app.Application
 import android.content.pm.ApplicationInfo
 import com.pzlab.dualappinstaller.core.AppEntry
-import com.pzlab.dualappinstaller.core.PICKLE_PACKAGE
 
 /** Lists user-installed apps (main profile, user 0); system-only apps are excluded. */
 class AppScanner(private val app: Application) {
@@ -33,7 +32,6 @@ class AppScanner(private val app: Application) {
             .distinctBy { it.packageName }
             .sortedWith(
                 compareBy(
-                    { if (it.packageName == PICKLE_PACKAGE) 0 else 1 },
                     { it.label.lowercase() },
                     { it.packageName },
                 )

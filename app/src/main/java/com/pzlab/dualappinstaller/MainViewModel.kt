@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pzlab.dualappinstaller.core.AppEntry
 import com.pzlab.dualappinstaller.core.InstalledPackagesParser
+import com.pzlab.dualappinstaller.core.PinnedAppsLogic
 import com.pzlab.dualappinstaller.core.PmUsersParser
 import com.pzlab.dualappinstaller.core.ResolveActivityParser
 import com.pzlab.dualappinstaller.core.SSAID_NOTICE
@@ -30,6 +31,7 @@ data class UiState(
     val selectedUserId: Int? = null,
     val installedPackages: Set<String> = emptySet(),
     val apps: List<AppEntry> = emptyList(),
+    val pinnedPackages: List<String> = emptyList(),
     val query: String = "",
     val busyPackage: String? = null,
     val busyLabel: String? = null,
@@ -39,17 +41,14 @@ data class UiState(
     val message: String? = null,
 ) {
     val filteredApps: List<AppEntry>
-        get() {
-            val q = query.trim().lowercase()
-            if (q.isEmpty()) return apps
-            return apps.filter { it.label.lowercase().contains(q) || it.packageName.lowercase().contains(q) }
-        }
+        get() = PinnedAppsLogic.visibleApps(apps, pinnedPackages, query)
 }
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val scanner = AppScanner(application)
-    private val _state = MutableStateFlow(UiState())
+    private val pinnedStore = PinnedAppsStore(application)
+    private val _state = MutableStateFlow(UiState(pinnedPackages = pinnedStore.load()))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private val controller = ShizukuController(
@@ -76,6 +75,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setQuery(value: String) {
         _state.update { it.copy(query = value) }
+    }
+
+    fun togglePinned(pkg: String) = updatePinned { PinnedAppsLogic.togglePin(it, pkg) }
+
+    fun movePinnedUp(pkg: String) = updatePinned { PinnedAppsLogic.moveUp(it, pkg) }
+
+    fun movePinnedDown(pkg: String) = updatePinned { PinnedAppsLogic.moveDown(it, pkg) }
+
+    private fun updatePinned(transform: (List<String>) -> List<String>) {
+        val current = _state.value.pinnedPackages
+        val next = transform(current)
+        if (next == current) return
+        pinnedStore.save(next)
+        _state.update { it.copy(pinnedPackages = next) }
     }
 
     fun clearSsaidWarning() {
@@ -188,12 +201,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun setLog(title: String, text: String, message: String? = null, ssaid: Boolean? = null) {
+    private fun setLog(
+        title: String,
+        text: String,
+        message: String? = null,
+        ssaid: Boolean? = null,
+        clearMessage: Boolean = false,
+    ) {
         _state.update {
             it.copy(
                 logTitle = title,
                 logText = text.ifBlank { "(출력 없음)" },
-                message = message ?: it.message,
+                message = if (clearMessage) null else (message ?: it.message),
                 ssaidWarning = ssaid ?: it.ssaidWarning,
             )
         }
@@ -210,6 +229,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val res = controller.run(cmd)
         refreshInstalled(userId)
         val installedNow = _state.value.installedPackages.contains(pkg)
+        if (installedNow) updatePinned { PinnedAppsLogic.pin(it, pkg) }
         setLog(
             cmd,
             describe(res),
@@ -249,11 +269,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             title = startCmd,
             text = logText,
             message = when {
-                crash -> SSAID_NOTICE
+                crash -> null
                 startRes.isSuccess -> "$pkg 실행 요청을 보냈습니다."
                 else -> "실행 요청 실패 (exit ${startRes.exitCode})"
             },
             ssaid = crash,
+            // SSAID crash is shown only through the dedicated warning card, never also as a message.
+            clearMessage = crash,
         )
     }
 
@@ -263,6 +285,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val res = controller.run(cmd)
         refreshInstalled(userId)
         val removed = !_state.value.installedPackages.contains(pkg)
+        if (removed) updatePinned { PinnedAppsLogic.unpin(it, pkg) }
         setLog(
             cmd,
             describe(res),

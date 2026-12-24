@@ -24,9 +24,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -67,7 +71,6 @@ import com.pzlab.dualappinstaller.BuildConfig
 import com.pzlab.dualappinstaller.R
 import com.pzlab.dualappinstaller.UiState
 import com.pzlab.dualappinstaller.core.AppEntry
-import com.pzlab.dualappinstaller.core.PICKLE_PACKAGE
 import com.pzlab.dualappinstaller.core.SSAID_NOTICE
 import com.pzlab.dualappinstaller.core.ShizukuStatus
 import com.pzlab.dualappinstaller.core.ShizukuStatusText
@@ -83,6 +86,10 @@ fun HomeScreen(
     onCopyInstall: (String) -> Unit,
     onLaunch: (String) -> Unit,
     onDelete: (String) -> Unit,
+    onTogglePin: (String) -> Unit,
+    onMovePinnedUp: (String) -> Unit,
+    onMovePinnedDown: (String) -> Unit,
+    onOpenDualMessengerSettings: () -> Unit,
     onDismissSsaid: () -> Unit,
     onDismissMessage: () -> Unit,
 ) {
@@ -124,7 +131,7 @@ fun HomeScreen(
         ) {
             StatusBar(state, onRequestPermission)
             Spacer(Modifier.height(8.dp))
-            TargetProfileCard(state, onRefresh, onSelectUser)
+            TargetProfileCard(state, onRefresh, onSelectUser, onOpenDualMessengerSettings)
             if (state.ssaidWarning) {
                 Spacer(Modifier.height(8.dp))
                 SsaidWarningCard(onDismissSsaid)
@@ -147,20 +154,59 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(vertical = 8.dp),
             ) {
+                val pinnedSet = state.pinnedPackages.toSet()
+                val pinnedApps = state.filteredApps.filter { it.packageName in pinnedSet }
+                val regularApps = state.filteredApps.filter { it.packageName !in pinnedSet }
                 when {
                     state.apps.isEmpty() -> item { EmptyAppsHint() }
                     state.filteredApps.isEmpty() -> item { Text("검색 결과가 없습니다.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    else -> items(state.filteredApps, key = { it.packageName }) { app ->
-                        AppRow(
-                            app = app,
-                            installed = state.installedPackages.contains(app.packageName),
-                            enabled = state.serviceReady && state.selectedUserId != null && state.busyPackage == null,
-                            busy = state.busyPackage == app.packageName,
-                            targetUserId = state.selectedUserId,
-                            onCopyInstall = { onCopyInstall(app.packageName) },
-                            onLaunch = { onLaunch(app.packageName) },
-                            onDelete = { deleteCandidate = app },
-                        )
+                    else -> {
+                        if (pinnedApps.isNotEmpty()) {
+                            item(key = "header-pinned") { SectionHeader("상단 고정") }
+                            items(pinnedApps, key = { "app-${it.packageName}" }) { app ->
+                                AppRow(
+                                    app = app,
+                                    installed = state.installedPackages.contains(app.packageName),
+                                    enabled = state.serviceReady && state.selectedUserId != null && state.busyPackage == null,
+                                    busy = state.busyPackage == app.packageName,
+                                    targetUserId = state.selectedUserId,
+                                    pinned = true,
+                                    showReorder = state.pinnedPackages.size > 1,
+                                    canMoveUp = state.pinnedPackages.indexOf(app.packageName) > 0,
+                                    canMoveDown = state.pinnedPackages.indexOf(app.packageName) < state.pinnedPackages.size - 1,
+                                    onCopyInstall = { onCopyInstall(app.packageName) },
+                                    onLaunch = { onLaunch(app.packageName) },
+                                    onDelete = { deleteCandidate = app },
+                                    onTogglePin = { onTogglePin(app.packageName) },
+                                    onMoveUp = { onMovePinnedUp(app.packageName) },
+                                    onMoveDown = { onMovePinnedDown(app.packageName) },
+                                )
+                            }
+                        }
+                        if (regularApps.isNotEmpty()) {
+                            if (pinnedApps.isNotEmpty()) {
+                                item(key = "header-regular") { SectionHeader("전체 앱") }
+                            }
+                            items(regularApps, key = { "app-${it.packageName}" }) { app ->
+                                AppRow(
+                                    app = app,
+                                    installed = state.installedPackages.contains(app.packageName),
+                                    enabled = state.serviceReady && state.selectedUserId != null && state.busyPackage == null,
+                                    busy = state.busyPackage == app.packageName,
+                                    targetUserId = state.selectedUserId,
+                                    pinned = false,
+                                    showReorder = false,
+                                    canMoveUp = false,
+                                    canMoveDown = false,
+                                    onCopyInstall = { onCopyInstall(app.packageName) },
+                                    onLaunch = { onLaunch(app.packageName) },
+                                    onDelete = { deleteCandidate = app },
+                                    onTogglePin = { onTogglePin(app.packageName) },
+                                    onMoveUp = { onMovePinnedUp(app.packageName) },
+                                    onMoveDown = { onMovePinnedDown(app.packageName) },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -252,7 +298,12 @@ private fun StatusBar(state: UiState, onRequestPermission: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TargetProfileCard(state: UiState, onRefresh: () -> Unit, onSelectUser: (Int) -> Unit) {
+private fun TargetProfileCard(
+    state: UiState,
+    onRefresh: () -> Unit,
+    onSelectUser: (Int) -> Unit,
+    onOpenDualMessengerSettings: () -> Unit,
+) {
     Card {
         Column(
             Modifier
@@ -278,6 +329,15 @@ private fun TargetProfileCard(state: UiState, onRefresh: () -> Unit, onSelectUse
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = onOpenDualMessengerSettings,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("듀얼 메신저 설정 열기")
+                }
             } else {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     state.users.forEach { user ->
@@ -287,6 +347,15 @@ private fun TargetProfileCard(state: UiState, onRefresh: () -> Unit, onSelectUse
                             label = { Text("${if (user.isDualApp) "DUAL_APP" else user.name} (${user.id})") },
                         )
                     }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onOpenDualMessengerSettings,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("듀얼 메신저 설정 열기")
                 }
             }
         }
@@ -360,17 +429,35 @@ private fun EmptyAppsHint() {
 }
 
 @Composable
+private fun SectionHeader(title: String) {
+    Text(
+        title,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun AppRow(
     app: AppEntry,
     installed: Boolean,
     enabled: Boolean,
     busy: Boolean,
     targetUserId: Int?,
+    pinned: Boolean,
+    showReorder: Boolean,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
     onCopyInstall: () -> Unit,
     onLaunch: () -> Unit,
     onDelete: () -> Unit,
+    onTogglePin: () -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
 ) {
-    val pinned = app.packageName == PICKLE_PACKAGE
     Card(
         colors = CardDefaults.cardColors(
             containerColor = if (pinned) {
@@ -391,7 +478,7 @@ private fun AppRow(
                         if (pinned) {
                             Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(4.dp)) {
                                 Text(
-                                    "고정",
+                                    "상단 고정",
                                     color = MaterialTheme.colorScheme.onPrimary,
                                     fontSize = 10.sp,
                                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
@@ -419,9 +506,24 @@ private fun AppRow(
                 } else {
                     StatusBadge(installed, targetUserId)
                 }
+                Spacer(Modifier.width(4.dp))
+                IconButton(
+                    onClick = onTogglePin,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = if (pinned) "상단 고정 해제" else "상단 고정",
+                        tint = if (pinned) Color(0xFFE59A00) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
             }
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 val compact = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                 FilledTonalButton(onClick = onCopyInstall, enabled = enabled, contentPadding = compact) {
                     Text("복사 설치")
@@ -436,6 +538,16 @@ private fun AppRow(
                         Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(2.dp))
                         Text("삭제")
+                    }
+                }
+                if (pinned && showReorder) {
+                    OutlinedButton(onClick = onMoveUp, enabled = canMoveUp, contentPadding = compact) {
+                        Icon(Icons.Default.KeyboardArrowUp, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text("위로")
+                    }
+                    OutlinedButton(onClick = onMoveDown, enabled = canMoveDown, contentPadding = compact) {
+                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text("아래로")
                     }
                 }
             }
@@ -529,7 +641,9 @@ private fun HelpDialog(onDismiss: () -> Unit) {
                 )
                 HelpSection(
                     heading = "2. DUAL_APP 유저 자동 탐지",
-                    body = "삼성 듀얼 메신저로 만든 공간(95, 96, 97…)을 자동으로 선택합니다.\n다른 프로필(10 Island 등)도 칩을 눌러 전환할 수 있습니다.",
+                    body = "삼성 듀얼 메신저로 만든 공간(95, 96, 97…)을 자동으로 선택합니다.\n" +
+                        "프로필이 아직 없으면 [듀얼 메신저 설정 열기] 버튼으로 삼성 듀얼 메신저 설정을 엽니다.\n" +
+                        "다른 프로필(10 Island 등)도 칩을 눌러 전환할 수 있습니다.",
                 )
                 HelpSection(
                     heading = "3. 복사 설치 / 실행 / 삭제",
@@ -538,11 +652,18 @@ private fun HelpDialog(onDismiss: () -> Unit) {
                         "• 삭제 — 선택한 공간의 앱만 제거 (메인 앱은 유지)",
                 )
                 HelpSection(
-                    heading = "4. 0.1초 튕김(SSAID 크래시) 대처",
+                    heading = "4. 상단 고정 · 순서",
+                    body = "• 앱 오른쪽 별(★)을 눌러 고정/해제\n" +
+                        "• 복사 설치하면 자동으로 상단 고정, 삭제하면 자동으로 해제\n" +
+                        "• 고정 앱이 2개 이상이면 [위로]·[아래로]로 순서를 바꿉니다\n" +
+                        "• 처음 설치할 때는 Pickle가 고정되어 있습니다",
+                )
+                HelpSection(
+                    heading = "5. 0.1초 튕김(SSAID 크래시) 대처",
                     body = "삼성 설정 → 유용한 기능 → 듀얼 메신저 전부 OFF → 재부팅 → 메신저 1개만 ON으로 새 번호(96, 97…) 생성 후 다시 복사 설치.",
                 )
                 HelpSection(
-                    heading = "5. 재발 방지 팁",
+                    heading = "6. 재발 방지 팁",
                     body = "• 기준 메신저 OFF 금지\n• vending 등 불필요한 시스템 앱 추가 금지\n• 업데이트는 메인(0)에서만 진행",
                 )
             }
