@@ -37,6 +37,7 @@ object PmUsersParser {
                 name = it.name.ifBlank { "user ${it.id}" },
                 isDualApp = isDualApp(it),
                 isWorkProfile = WorkProfileLogic.isManagedProfileUser(it),
+                isGuest = GuestModeLogic.isGuestUser(it),
             )
         }
 }

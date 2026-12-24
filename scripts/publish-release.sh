@@ -14,7 +14,7 @@ if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
 else
   gh release create "$TAG" "$APK_NAME" -R "$GITHUB_REPOSITORY" \
     --title "$TAG" \
-    --notes "듀얼앱 설치기 ${TAG} 릴리스 (Shizuku 기반 DUAL_APP 프로필 앱 복사 설치 · 업무 프로필 만들기/삭제)"
+    --notes "듀얼앱 설치기 ${TAG} 릴리스 (Shizuku 기반 DUAL_APP 프로필 앱 복사 설치 · 업무 프로필 만들기/삭제 · 게스트 설치/삭제)"
 fi
 
 echo "Published: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"

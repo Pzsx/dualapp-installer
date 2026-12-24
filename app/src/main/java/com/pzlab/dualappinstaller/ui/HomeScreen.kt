@@ -72,6 +72,7 @@ import com.pzlab.dualappinstaller.BuildConfig
 import com.pzlab.dualappinstaller.R
 import com.pzlab.dualappinstaller.UiState
 import com.pzlab.dualappinstaller.core.AppEntry
+import com.pzlab.dualappinstaller.core.GuestModeLogic
 import com.pzlab.dualappinstaller.core.SSAID_NOTICE
 import com.pzlab.dualappinstaller.core.ShizukuStatus
 import com.pzlab.dualappinstaller.core.ShizukuStatusText
@@ -176,6 +177,7 @@ fun HomeScreen(
                                     enabled = state.serviceReady && state.selectedUserId != null && state.busyPackage == null,
                                     busy = state.busyPackage == app.packageName,
                                     targetUserId = state.selectedUserId,
+                                    isGuest = state.selectedIsGuest,
                                     pinned = true,
                                     showReorder = state.pinnedPackages.size > 1,
                                     canMoveUp = state.pinnedPackages.indexOf(app.packageName) > 0,
@@ -200,6 +202,7 @@ fun HomeScreen(
                                     enabled = state.serviceReady && state.selectedUserId != null && state.busyPackage == null,
                                     busy = state.busyPackage == app.packageName,
                                     targetUserId = state.selectedUserId,
+                                    isGuest = state.selectedIsGuest,
                                     pinned = false,
                                     showReorder = false,
                                     canMoveUp = false,
@@ -356,6 +359,14 @@ private fun TargetProfileCard(
                         )
                     }
                 }
+                if (state.selectedIsGuest) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        GuestModeLogic.GUEST_NOTICE,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = onOpenDualMessengerSettings,
@@ -455,6 +466,7 @@ private fun AppRow(
     enabled: Boolean,
     busy: Boolean,
     targetUserId: Int?,
+    isGuest: Boolean,
     pinned: Boolean,
     showReorder: Boolean,
     canMoveUp: Boolean,
@@ -537,10 +549,12 @@ private fun AppRow(
                     Text("복사 설치")
                 }
                 if (installed) {
-                    FilledTonalButton(onClick = onLaunch, enabled = enabled, contentPadding = compact) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(2.dp))
-                        Text("실행")
+                    if (GuestModeLogic.showLaunchButton(installed, isGuest)) {
+                        FilledTonalButton(onClick = onLaunch, enabled = enabled, contentPadding = compact) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(2.dp))
+                            Text("실행")
+                        }
                     }
                     OutlinedButton(onClick = onDelete, enabled = enabled, contentPadding = compact) {
                         Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -686,7 +700,8 @@ private fun HelpDialog(onDismiss: () -> Unit) {
                     heading = "3. 복사 설치 / 실행 / 삭제",
                     body = "• 복사 설치 — 메인(0)에 깔린 앱을 선택한 공간에 그대로 복사 (pm install-existing)\n" +
                         "• 실행 — 해당 공간의 앱을 바로 실행\n" +
-                        "• 삭제 — 선택한 공간의 앱만 제거 (메인 앱은 유지)",
+                        "• 삭제 — 선택한 공간의 앱만 제거 (메인 앱은 유지)\n" +
+                        "• 게스트는 설치·삭제만 가능(전환·실행은 User-Hopper 등 사용)",
                 )
                 HelpSection(
                     heading = "4. 상단 고정 · 순서",

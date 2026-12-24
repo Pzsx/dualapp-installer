@@ -32,6 +32,7 @@ data class UserChip(
     val name: String,
     val isDualApp: Boolean,
     val isWorkProfile: Boolean = false,
+    val isGuest: Boolean = false,
 )
 
 data class ShellResult(val exitCode: Int, val output: String) {

@@ -3,6 +3,7 @@
 Shizuku(`uid=2000 shell`)를 이용해 **삼성 듀얼 메신저(DUAL_APP) 프로필**에 메인 프로필의 앱을
 터미널 입력 없이 한 번에 복사 설치·실행·삭제하는 가벼운 안드로이드 앱입니다.
 v1.0.5부터는 Island·ADB 없이 **안드로이드 업무 프로필(관리 프로필)** 을 직접 만들고 관리할 수 있습니다.
+v1.0.6부터는 **게스트(전환형 독립 사용자)** 를 선택하면 `실행` 버튼을 숨기고 `복사 설치`·`삭제`만 제공합니다.
 
 - 패키지: `com.pzlab.dualappinstaller`
 - 최소 지원: Android 8.0 (API 26) / target 35
@@ -11,11 +12,12 @@ v1.0.5부터는 Island·ADB 없이 **안드로이드 업무 프로필(관리 프
 ## 기능
 
 1. **Shizuku 상태 바** — 미설치 / 미실행 / 권한 필요(`권한 요청` 버튼) / 연결됨(`uid=2000`), 바인더 수신·해제·권한 결과 리스너 등록.
-2. **DUAL_APP 유저 자동 탐지** — `pm list users`에서 `DUAL_APP`(95, 96, 97…)을 자동 선택하고, `150`(보안 폴더)을 뺀 다른 보조 사용자(10 Island 등)도 칩으로 전환. `새로고침` 버튼.
+2. **DUAL_APP 유저 자동 탐지** — `pm list users`에서 `DUAL_APP`(95, 96, 97…)을 자동 선택하고, `150`(보안 폴더)을 뺀 다른 보조 사용자(10 Island 등)도 칩으로 전환. 게스트(예: user 11, `FLAG_GUEST`/`FLAG_FULL`)도 칩에 표시됩니다. `새로고침` 버튼.
 3. **앱 목록 · 원터치 설치** — 사용자 설치 앱 목록(시스템 전용 앱 제외), 한글/영문 이름·패키지 검색, 대상 프로필 설치 여부 표시.
    - `복사 설치` → `pm install-existing --user <ID> <pkg>` (⚙ 설정의 `설치 시 자동 고정`이 켜져 있으면 자동으로 상단 고정)
    - `실행` → `cmd package resolve-activity --brief --user <ID> <pkg>` 후 `am start --user <ID> -n <component>`
    - `삭제` → 확인 대화상자 후 `pm uninstall --user <ID> <pkg>` (메인 프로필 앱은 유지, 기본은 삭제해도 상단 고정 유지 — ⚙ 설정의 `삭제 시 자동 해제`를 켜면 자동 해제)
+   - `게스트`(DUAL_APP·업무 프로필·보안 폴더가 아닌 전환형 독립 사용자)를 선택하면 `실행` 버튼을 숨기고 `복사 설치`·`삭제`만 표시하며, 대상 프로필 카드에 `게스트는 설치·삭제만 지원합니다. 실행은 전환 후 이용하세요.` 안내를 보여 줍니다. ViewModel에서도 게스트에 `launchApp` 호출을 차단합니다.
 4. **상단 고정 · 순서 지정** — 복사 설치하면 자동 고정(⚙ 설정에서 끌 수 있음), 해제는 ★ 버튼으로 직접. 고정 앱이 2개 이상이면 `위로`·`아래로` 버튼으로 순서 변경. 고정 목록은 `SharedPreferences`에 저장되며 최초 설치 시에만 `com.pickle.client`가 기본 고정됩니다.
 5. **듀얼 메신저 설정 열기** — `DUAL_APP` 프로필이 없을 때 대상 프로필 카드의 `듀얼 메신저 설정 열기` 버튼으로 삼성 듀얼 메신저 설정 화면을 바로 엽니다(지원되지 않는 기기에서는 일반 설정으로 안전하게 대체).
 6. **결과 로그 · SSAID 크래시 감지** — 하단 `실행 로그` 패널은 기본 숨김(⚙ 설정의 `실행 로그 표시`를 켜면 홈 화면 아래에 접힌 상태로 나타나고, 헤더를 누르면 최근 명령 출력을 펼쳐 표시). 실행 후 1.5초 뒤 `logcat -b events -b crash -d -t 50`에서 `generateSsaidLocked` / `Ssaid settings not accessible` / `IllegalStateException`을 감지하면 전용 경고 카드 하나만 `⚠️ SSAID 크래시 감지: 삼성 설정 → 듀얼 메신저 OFF → 재부팅 → ON으로 새 프로필 생성 필요`를 표시합니다.
@@ -24,7 +26,7 @@ v1.0.5부터는 Island·ADB 없이 **안드로이드 업무 프로필(관리 프
    - `설치 시 자동 고정`(기본 ON) — 복사 설치 성공 시 상단 고정
    - `삭제 시 자동 해제`(기본 OFF) — 프로필에서 삭제 성공 시 상단 고정 해제
    - `실행 로그 표시`(기본 OFF) — 홈 화면의 실행 로그 패널 표시 여부
-9. **앱 업데이트 (GitHub Releases)** — 설정 화면의 `앱 업데이트`에서 현재 버전(`v1.0.5-261224`, versionCode 6)을 보여 주고 `업데이트 확인`으로 공개 저장소 `Pzsx/dualapp-installer`의 `releases/latest`를 확인합니다. 새 버전이 있으면 릴리스 노트와 함께 `다운로드 및 설치`, 최신 버전이면 `최신 버전 다시 받기`로 재설치할 수 있습니다. 실제 다운로드 진행률(`%`, 받은 용량 / 전체 MB)을 표시하고 완료 시 100% 상태를 유지하며, `cacheDir/updates/<file>.apk`에 저장해 `FileProvider`로 안드로이드 설치 화면(`ACTION_VIEW` + `application/vnd.android.package-archive`)을 엽니다. `앱 설치 허용`이 꺼져 있으면 `ACTION_MANAGE_UNKNOWN_APP_SOURCES` 설정을 대신 엽니다. 추가 권한: `INTERNET`, `REQUEST_INSTALL_PACKAGES`.
+9. **앱 업데이트 (GitHub Releases)** — 설정 화면의 `앱 업데이트`에서 현재 버전(`v1.0.6-261224`, versionCode 7)을 보여 주고 `업데이트 확인`으로 공개 저장소 `Pzsx/dualapp-installer`의 `releases/latest`를 확인합니다. 새 버전이 있으면 릴리스 노트와 함께 `다운로드 및 설치`, 최신 버전이면 `최신 버전 다시 받기`로 재설치할 수 있습니다. 실제 다운로드 진행률(`%`, 받은 용량 / 전체 MB)을 표시하고 완료 시 100% 상태를 유지하며, `cacheDir/updates/<file>.apk`에 저장해 `FileProvider`로 안드로이드 설치 화면(`ACTION_VIEW` + `application/vnd.android.package-archive`)을 엽니다. `앱 설치 허용`이 꺼져 있으면 `ACTION_MANAGE_UNKNOWN_APP_SOURCES` 설정을 대신 엽니다. 추가 권한: `INTERNET`, `REQUEST_INSTALL_PACKAGES`.
 10. **업무 프로필 만들기 · 삭제 (v1.0.5)** — ⚙ 설정 화면의 `업무 프로필` 영역에서 현재 상태를 확인합니다.
     - 상태 표시: `pm list users` 플래그(`FLAG_MANAGED_PROFILE = 0x20`)와 `UserManager.getUserProfiles()` / `UserManager.isManagedProfile()`로 감지하며 user id를 `10`으로 고정하지 않습니다. 오너(0)·Secure Folder(150)·`DUAL_APP`은 제외하고, 이미 업무 프로필(Island 등)이 있으면 `이미 업무 프로필이 있습니다 (user 10 · Island)`처럼 그대로 보여 줍니다.
     - `업무 프로필 만들기` — 업무 프로필이 없고 OS가 허용할 때(`PackageManager.FEATURE_MANAGED_USERS`, `DevicePolicyManager.isProvisioningAllowed(ACTION_PROVISION_MANAGED_PROFILE)`) 시스템 업무 프로필 설정 화면(`DevicePolicyManager.ACTION_PROVISION_MANAGED_PROFILE` + `EXTRA_PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME` → `WorkProfileAdminReceiver`)을 엽니다. 승인은 시스템 확인 화면에서 한 번만 합니다.
@@ -37,7 +39,7 @@ v1.0.5부터는 Island·ADB 없이 **안드로이드 업무 프로필(관리 프
 
 - `ShizukuController` — Shizuku 바인더/권한 리스너와 `Shizuku.bindUserService`로 셸 UserService 바인딩.
 - `ShellUserService` — Shizuku 셸 프로세스(`uid=2000`)에서 `ProcessBuilder("/system/bin/sh", "-c", ...)`로 명령 실행. AIDL: `IUserService.aidl`.
-- `core/` — 순수 로직·파서(단위 테스트 대상): `PmUsersParser`, `InstalledPackagesParser`, `ResolveActivityParser`, `SsaidCrashDetector`, `ShellOutput`, `PinnedAppsLogic`, `UpdateLogic`, `WorkProfileLogic`(업무 프로필 플래그·상태·문구).
+- `core/` — 순수 로직·파서(단위 테스트 대상): `PmUsersParser`, `InstalledPackagesParser`, `ResolveActivityParser`, `SsaidCrashDetector`, `ShellOutput`, `PinnedAppsLogic`, `UpdateLogic`, `WorkProfileLogic`(업무 프로필 플래그·상태·문구), `GuestModeLogic`(게스트 판별·실행 버튼 표시/차단 규칙).
 - `workprofile/` — `WorkProfileManager`(`DevicePolicyManager`/`UserManager` 상태 읽기, 프로비저닝 인텐트, 프로필 활성화), `WorkProfileAdminReceiver`(프로필 소유자 device admin), `ProvisioningSuccessActivity`(프로비저닝 완료 처리).
 - `update/` — `UpdateChecker`(GitHub `releases/latest` 조회·APK 다운로드, `HttpURLConnection`), `UpdateInstaller`(`FileProvider` + 시스템 설치 화면), `UpdateState`/`DownloadProgress`.
 - `SettingsStore` — ⚙ 설정 토글(`dualapp_settings` SharedPreferences).

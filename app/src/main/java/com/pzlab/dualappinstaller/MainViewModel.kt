@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pzlab.dualappinstaller.core.AndroidUser
 import com.pzlab.dualappinstaller.core.AppEntry
+import com.pzlab.dualappinstaller.core.GuestModeLogic
 import com.pzlab.dualappinstaller.core.InstalledPackagesParser
 import com.pzlab.dualappinstaller.core.PinnedAppsLogic
 import com.pzlab.dualappinstaller.core.PmUsersParser
@@ -58,6 +59,10 @@ data class UiState(
 ) {
     val filteredApps: List<AppEntry>
         get() = PinnedAppsLogic.visibleApps(apps, pinnedPackages, query)
+
+    /** True when the selected target is a guest / switchable full user (install·delete only). */
+    val selectedIsGuest: Boolean
+        get() = GuestModeLogic.isGuestChip(users.firstOrNull { it.id == selectedUserId })
 }
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -527,45 +532,57 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    fun launchApp(pkg: String) = runAction(pkg, "실행") { userId ->
-        if (!ResolveActivityParser.isSafePackage(pkg)) return@runAction
-        val markerRes = controller.run("logcat -b events -d -t 1")
-        val marker = markerRes.output.lines().map { it.trimEnd() }.lastOrNull { it.isNotBlank() }
-
-        val resolveCmd = "cmd package resolve-activity --brief --user $userId $pkg"
-        val resolveRes = controller.run(resolveCmd)
-        val component = ResolveActivityParser.parse(resolveRes.output)
-        if (component == null || !ResolveActivityParser.isSafeComponent(component)) {
-            setLog(resolveCmd, describe(resolveRes), message = "실행 가능한 액티비티를 찾지 못했습니다.")
-            return@runAction
+    fun launchApp(pkg: String) {
+        val selectedGuest = _state.value.selectedIsGuest
+        if (!GuestModeLogic.canLaunch(isGuest = selectedGuest)) {
+            _state.update { it.copy(message = GuestModeLogic.GUEST_LAUNCH_BLOCKED) }
+            return
         }
+        runAction(pkg, "실행") { userId ->
+            // Defense in depth: never send `am start --user <guest>` even if the state changed.
+            if (GuestModeLogic.isGuestChip(_state.value.users.firstOrNull { it.id == userId })) {
+                setLog("실행 차단", GuestModeLogic.GUEST_LAUNCH_BLOCKED, message = GuestModeLogic.GUEST_LAUNCH_BLOCKED)
+                return@runAction
+            }
+            if (!ResolveActivityParser.isSafePackage(pkg)) return@runAction
+            val markerRes = controller.run("logcat -b events -d -t 1")
+            val marker = markerRes.output.lines().map { it.trimEnd() }.lastOrNull { it.isNotBlank() }
 
-        val startCmd = "am start --user $userId -n $component"
-        val startRes = controller.run(startCmd)
-        delay(1500)
-        val logCmd = "logcat -b events -b crash -d -t 50"
-        val logRes = controller.run(logCmd)
-        val newLines = SsaidCrashDetector.linesAfterMarker(logRes.output, marker)
-        val crash = SsaidCrashDetector.detect(newLines, pkg)
+            val resolveCmd = "cmd package resolve-activity --brief --user $userId $pkg"
+            val resolveRes = controller.run(resolveCmd)
+            val component = ResolveActivityParser.parse(resolveRes.output)
+            if (component == null || !ResolveActivityParser.isSafeComponent(component)) {
+                setLog(resolveCmd, describe(resolveRes), message = "실행 가능한 액티비티를 찾지 못했습니다.")
+                return@runAction
+            }
 
-        val logText = buildString {
-            append("$ ").append(startCmd).append('\n')
-            append(describe(startRes)).append("\n\n")
-            append("$ ").append(logCmd).append('\n')
-            append(newLines.joinToString("\n").ifBlank { "(새 로그 없음)" })
+            val startCmd = "am start --user $userId -n $component"
+            val startRes = controller.run(startCmd)
+            delay(1500)
+            val logCmd = "logcat -b events -b crash -d -t 50"
+            val logRes = controller.run(logCmd)
+            val newLines = SsaidCrashDetector.linesAfterMarker(logRes.output, marker)
+            val crash = SsaidCrashDetector.detect(newLines, pkg)
+
+            val logText = buildString {
+                append("$ ").append(startCmd).append('\n')
+                append(describe(startRes)).append("\n\n")
+                append("$ ").append(logCmd).append('\n')
+                append(newLines.joinToString("\n").ifBlank { "(새 로그 없음)" })
+            }
+            setLog(
+                title = startCmd,
+                text = logText,
+                message = when {
+                    crash -> null
+                    startRes.isSuccess -> "$pkg 실행 요청을 보냈습니다."
+                    else -> "실행 요청 실패 (exit ${startRes.exitCode})"
+                },
+                ssaid = crash,
+                // SSAID crash is shown only through the dedicated warning card, never also as a message.
+                clearMessage = crash,
+            )
         }
-        setLog(
-            title = startCmd,
-            text = logText,
-            message = when {
-                crash -> null
-                startRes.isSuccess -> "$pkg 실행 요청을 보냈습니다."
-                else -> "실행 요청 실패 (exit ${startRes.exitCode})"
-            },
-            ssaid = crash,
-            // SSAID crash is shown only through the dedicated warning card, never also as a message.
-            clearMessage = crash,
-        )
     }
 
     fun deleteApp(pkg: String) = runAction(pkg, "삭제") { userId ->
