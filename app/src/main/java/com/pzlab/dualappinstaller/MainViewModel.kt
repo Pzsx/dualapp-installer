@@ -283,7 +283,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val res = controller.run(cmd)
         refreshInstalled(userId)
         val removed = !_state.value.installedPackages.contains(pkg)
-        if (removed) updatePinned { PinnedAppsLogic.unpin(it, pkg) }
+        // Deleting keeps the package pinned; unpinning is manual via the ★ toggle only.
         setLog(
             cmd,
             describe(res),

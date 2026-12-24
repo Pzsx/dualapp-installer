@@ -56,7 +56,7 @@ class PinnedAppsLogicTest {
     }
 
     @Test
-    fun autoUnpinOnDeleteRemovesPackage() {
+    fun manualUnpinRemovesPackageFromMiddle() {
         val result = PinnedAppsLogic.unpin(
             listOf("com.pickle.client", "com.kakao.talk", "com.android.chrome"),
             "com.kakao.talk",
@@ -65,7 +65,7 @@ class PinnedAppsLogicTest {
     }
 
     @Test
-    fun autoUnpinAbsentPackageIsNoOp() {
+    fun unpinAbsentPackageIsNoOp() {
         val initial = listOf("com.pickle.client")
         assertEquals(initial, PinnedAppsLogic.unpin(initial, "com.example.none"))
     }

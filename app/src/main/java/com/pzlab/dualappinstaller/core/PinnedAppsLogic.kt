@@ -40,7 +40,10 @@ object PinnedAppsLogic {
     fun pin(pinned: List<String>, pkg: String): List<String> =
         if (pinned.contains(pkg)) pinned else pinned + pkg
 
-    /** Removes [pkg] from the pinned list (no-op when absent). */
+    /**
+     * Removes [pkg] from the pinned list (no-op when absent).
+     * Used only for manual unpin via the ★ toggle; deleting an app keeps it pinned.
+     */
     fun unpin(pinned: List<String>, pkg: String): List<String> =
         pinned.filterNot { it == pkg }
 
