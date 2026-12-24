@@ -31,7 +31,7 @@ v1.0.5부터는 Island·ADB 없이 **안드로이드 업무 프로필(관리 프
     - 시스템이 새 프로필을 만들면서 이 앱을 프로필에 복사하고 `WorkProfileAdminReceiver`를 프로필 소유자(profile owner)로 지정합니다. 프로필 안에서 `ACTION_PROVISIONING_SUCCESSFUL`(`ProvisioningSuccessActivity`) / `ACTION_PROFILE_PROVISIONING_COMPLETE`(`WorkProfileAdminReceiver`)를 받아 `setProfileName("업무 프로필")`·`setProfileEnabled()`로 프로필을 활성화합니다.
     - 만든 프로필은 홈 화면 대상 프로필 칩 `업무 프로필 (10)`(OS가 배정한 id)로 바로 선택해 복사 설치할 수 있습니다.
     - `업무 프로필 삭제` — 이 앱이 만든 프로필(`ownedByThisApp`)에만 표시되며, 확인 대화상자 후 Shizuku 셸의 `pm remove-user <id>`로 삭제합니다. Shizuku가 없거나 삭제에 실패하면 `설정 → 계정 및 백업 → 계정 관리 → 업무 탭 → 업무 프로필 삭제` 안내와 `계정 설정 열기` 버튼을 보여 줍니다. 다른 앱이 만든 프로필은 안내만 표시합니다.
-    - 업무 프로필은 기기당 하나만 만들 수 있고, 이 앱을 삭제하거나 프로필을 삭제하면 함께 제거됩니다. 추가 매니페스트: `WorkProfileAdminReceiver`(`BIND_DEVICE_ADMIN`, `res/xml/device_admin.xml`, `DEVICE_ADMIN_ENABLED`·`PROFILE_PROVISIONING_COMPLETE`), `ProvisioningSuccessActivity`(`PROVISIONING_SUCCESSFUL`, `BIND_DEVICE_ADMIN`), `<queries>`의 `PROVISION_MANAGED_PROFILE`.
+    - 업무 프로필은 기기당 하나만 만들 수 있습니다. 지우기는 이 앱의 `업무 프로필 삭제` 또는 설정의 `업무 프로필 삭제`를 이용하며, 이 앱을 삭제해도 업무 프로필이 남아 있을 수 있습니다. 추가 매니페스트: `WorkProfileAdminReceiver`(`BIND_DEVICE_ADMIN`, `res/xml/device_admin.xml`, `DEVICE_ADMIN_ENABLED`·`PROFILE_PROVISIONING_COMPLETE`), `ProvisioningSuccessActivity`(`PROVISIONING_SUCCESSFUL`, `BIND_DEVICE_ADMIN`), `<queries>`의 `PROVISION_MANAGED_PROFILE`.
 
 ## 구조
 
