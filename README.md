@@ -12,20 +12,27 @@ Shizuku(`uid=2000 shell`)를 이용해 **삼성 듀얼 메신저(DUAL_APP) 프�
 1. **Shizuku 상태 바** — 미설치 / 미실행 / 권한 필요(`권한 요청` 버튼) / 연결됨(`uid=2000`), 바인더 수신·해제·권한 결과 리스너 등록.
 2. **DUAL_APP 유저 자동 탐지** — `pm list users`에서 `DUAL_APP`(95, 96, 97…)을 자동 선택하고, `150`(보안 폴더)을 뺀 다른 보조 사용자(10 Island 등)도 칩으로 전환. `새로고침` 버튼.
 3. **앱 목록 · 원터치 설치** — 사용자 설치 앱 목록(시스템 전용 앱 제외), 한글/영문 이름·패키지 검색, 대상 프로필 설치 여부 표시.
-   - `복사 설치` → `pm install-existing --user <ID> <pkg>` (성공 시 자동으로 상단 고정)
+   - `복사 설치` → `pm install-existing --user <ID> <pkg>` (⚙ 설정의 `설치 시 자동 고정`이 켜져 있으면 자동으로 상단 고정)
    - `실행` → `cmd package resolve-activity --brief --user <ID> <pkg>` 후 `am start --user <ID> -n <component>`
-   - `삭제` → 확인 대화상자 후 `pm uninstall --user <ID> <pkg>` (메인 프로필 앱은 유지, 삭제해도 상단 고정 유지 — 해제는 ★ 버튼으로 직접)
-4. **상단 고정 · 순서 지정** — 복사 설치하면 자동 고정, 해제는 ★ 버튼으로 직접. 고정 앱이 2개 이상이면 `위로`·`아래로` 버튼으로 순서 변경. 고정 목록은 `SharedPreferences`에 저장되며 최초 설치 시에만 `com.pickle.client`가 기본 고정됩니다.
+   - `삭제` → 확인 대화상자 후 `pm uninstall --user <ID> <pkg>` (메인 프로필 앱은 유지, 기본은 삭제해도 상단 고정 유지 — ⚙ 설정의 `삭제 시 자동 해제`를 켜면 자동 해제)
+4. **상단 고정 · 순서 지정** — 복사 설치하면 자동 고정(⚙ 설정에서 끌 수 있음), 해제는 ★ 버튼으로 직접. 고정 앱이 2개 이상이면 `위로`·`아래로` 버튼으로 순서 변경. 고정 목록은 `SharedPreferences`에 저장되며 최초 설치 시에만 `com.pickle.client`가 기본 고정됩니다.
 5. **듀얼 메신저 설정 열기** — `DUAL_APP` 프로필이 없을 때 대상 프로필 카드의 `듀얼 메신저 설정 열기` 버튼으로 삼성 듀얼 메신저 설정 화면을 바로 엽니다(지원되지 않는 기기에서는 일반 설정으로 안전하게 대체).
-6. **결과 로그 · SSAID 크래시 감지** — 하단 `실행 로그` 패널은 기본 접힘 상태이며, 헤더를 누르면 최근 명령 출력을 펼쳐 표시합니다. 실행 후 1.5초 뒤 `logcat -b events -b crash -d -t 50`에서 `generateSsaidLocked` / `Ssaid settings not accessible` / `IllegalStateException`을 감지하면 전용 경고 카드 하나만 `⚠️ SSAID 크래시 감지: 삼성 설정 → 듀얼 메신저 OFF → 재부팅 → ON으로 새 프로필 생성 필요`를 표시합니다.
+6. **결과 로그 · SSAID 크래시 감지** — 하단 `실행 로그` 패널은 기본 숨김(⚙ 설정의 `실행 로그 표시`를 켜면 홈 화면 아래에 접힌 상태로 나타나고, 헤더를 누르면 최근 명령 출력을 펼쳐 표시). 실행 후 1.5초 뒤 `logcat -b events -b crash -d -t 50`에서 `generateSsaidLocked` / `Ssaid settings not accessible` / `IllegalStateException`을 감지하면 전용 경고 카드 하나만 `⚠️ SSAID 크래시 감지: 삼성 설정 → 듀얼 메신저 OFF → 재부팅 → ON으로 새 프로필 생성 필요`를 표시합니다.
 7. **도움말(`?`)** — 상단 바에서 사전 준비·자동 탐지·버튼 설명·상단 고정·SSAID 대처·재발 방지 팁을 간단히 확인.
+8. **설정(⚙)** — 상단 바의 ⚙ 버튼으로 설정 화면을 엽니다(뒤로 가기로 홈 복귀). `dualapp_settings` SharedPreferences에 저장되는 토글:
+   - `설치 시 자동 고정`(기본 ON) — 복사 설치 성공 시 상단 고정
+   - `삭제 시 자동 해제`(기본 OFF) — 프로필에서 삭제 성공 시 상단 고정 해제
+   - `실행 로그 표시`(기본 OFF) — 홈 화면의 실행 로그 패널 표시 여부
+9. **앱 업데이트 (GitHub Releases)** — 설정 화면의 `앱 업데이트`에서 현재 버전(`v1.0.4-261224`, versionCode 5)을 보여 주고 `업데이트 확인`으로 공개 저장소 `Pzsx/dualapp-installer`의 `releases/latest`를 확인합니다. 새 버전이 있으면 릴리스 노트와 함께 `다운로드 및 설치`, 최신 버전이면 `최신 버전 다시 받기`로 재설치할 수 있습니다. 실제 다운로드 진행률(`%`, 받은 용량 / 전체 MB)을 표시하고 완료 시 100% 상태를 유지하며, `cacheDir/updates/<file>.apk`에 저장해 `FileProvider`로 안드로이드 설치 화면(`ACTION_VIEW` + `application/vnd.android.package-archive`)을 엽니다. `앱 설치 허용`이 꺼져 있으면 `ACTION_MANAGE_UNKNOWN_APP_SOURCES` 설정을 대신 엽니다. 추가 권한: `INTERNET`, `REQUEST_INSTALL_PACKAGES`.
 
 ## 구조
 
 - `ShizukuController` — Shizuku 바인더/권한 리스너와 `Shizuku.bindUserService`로 셸 UserService 바인딩.
 - `ShellUserService` — Shizuku 셸 프로세스(`uid=2000`)에서 `ProcessBuilder("/system/bin/sh", "-c", ...)`로 명령 실행. AIDL: `IUserService.aidl`.
-- `core/` — 순수 로직·파서(단위 테스트 대상): `PmUsersParser`, `InstalledPackagesParser`, `ResolveActivityParser`, `SsaidCrashDetector`, `ShellOutput`, `PinnedAppsLogic`.
-- `MainViewModel` / `ui/HomeScreen.kt` — 상태·명령 실행·Compose 화면.
+- `core/` — 순수 로직·파서(단위 테스트 대상): `PmUsersParser`, `InstalledPackagesParser`, `ResolveActivityParser`, `SsaidCrashDetector`, `ShellOutput`, `PinnedAppsLogic`, `UpdateLogic`.
+- `update/` — `UpdateChecker`(GitHub `releases/latest` 조회·APK 다운로드, `HttpURLConnection`), `UpdateInstaller`(`FileProvider` + 시스템 설치 화면), `UpdateState`/`DownloadProgress`.
+- `SettingsStore` — ⚙ 설정 토글(`dualapp_settings` SharedPreferences).
+- `MainViewModel` / `ui/HomeScreen.kt` / `ui/SettingsScreen.kt` — 상태·명령 실행·Compose 화면.
 
 ## 빌드 · 테스트
 

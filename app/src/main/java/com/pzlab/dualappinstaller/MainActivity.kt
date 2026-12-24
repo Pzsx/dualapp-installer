@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pzlab.dualappinstaller.ui.DualAppTheme
 import com.pzlab.dualappinstaller.ui.HomeScreen
+import com.pzlab.dualappinstaller.ui.SettingsScreen
 
 class MainActivity : ComponentActivity() {
 
@@ -24,22 +25,36 @@ class MainActivity : ComponentActivity() {
         setContent {
             DualAppTheme {
                 val state by viewModel.state.collectAsStateWithLifecycle()
-                HomeScreen(
-                    state = state,
-                    onRefresh = viewModel::refreshAll,
-                    onRequestPermission = viewModel::requestShizukuPermission,
-                    onSelectUser = viewModel::selectUser,
-                    onQueryChange = viewModel::setQuery,
-                    onCopyInstall = viewModel::copyInstall,
-                    onLaunch = viewModel::launchApp,
-                    onDelete = viewModel::deleteApp,
-                    onTogglePin = viewModel::togglePinned,
-                    onMovePinnedUp = viewModel::movePinnedUp,
-                    onMovePinnedDown = viewModel::movePinnedDown,
-                    onOpenDualMessengerSettings = ::openDualMessengerSettings,
-                    onDismissSsaid = viewModel::clearSsaidWarning,
-                    onDismissMessage = viewModel::clearMessage,
-                )
+                when (state.screen) {
+                    AppScreen.HOME -> HomeScreen(
+                        state = state,
+                        onRefresh = viewModel::refreshAll,
+                        onRequestPermission = viewModel::requestShizukuPermission,
+                        onSelectUser = viewModel::selectUser,
+                        onQueryChange = viewModel::setQuery,
+                        onCopyInstall = viewModel::copyInstall,
+                        onLaunch = viewModel::launchApp,
+                        onDelete = viewModel::deleteApp,
+                        onTogglePin = viewModel::togglePinned,
+                        onMovePinnedUp = viewModel::movePinnedUp,
+                        onMovePinnedDown = viewModel::movePinnedDown,
+                        onOpenDualMessengerSettings = ::openDualMessengerSettings,
+                        onOpenSettings = viewModel::openSettings,
+                        onDismissSsaid = viewModel::clearSsaidWarning,
+                        onDismissMessage = viewModel::clearMessage,
+                    )
+                    AppScreen.SETTINGS -> SettingsScreen(
+                        state = state,
+                        onBack = viewModel::closeSettings,
+                        onAutoPinOnInstallChange = viewModel::setAutoPinOnInstall,
+                        onAutoUnpinOnDeleteChange = viewModel::setAutoUnpinOnDelete,
+                        onShowLogPanelChange = viewModel::setShowLogPanel,
+                        onCheckUpdate = viewModel::checkForUpdate,
+                        onDownloadUpdate = viewModel::downloadUpdate,
+                        onInstallDownloaded = viewModel::installDownloaded,
+                        onDismissMessage = viewModel::clearMessage,
+                    )
+                }
             }
         }
     }

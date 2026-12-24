@@ -11,7 +11,12 @@ import com.pzlab.dualappinstaller.core.ResolveActivityParser
 import com.pzlab.dualappinstaller.core.ShizukuStatus
 import com.pzlab.dualappinstaller.core.ShellResult
 import com.pzlab.dualappinstaller.core.SsaidCrashDetector
+import com.pzlab.dualappinstaller.core.UpdateLogic
 import com.pzlab.dualappinstaller.core.UserChip
+import com.pzlab.dualappinstaller.update.DownloadProgress
+import com.pzlab.dualappinstaller.update.UpdateChecker
+import com.pzlab.dualappinstaller.update.UpdateInstaller
+import com.pzlab.dualappinstaller.update.UpdateState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -21,6 +26,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+enum class AppScreen { HOME, SETTINGS }
 
 data class UiState(
     val shizukuStatus: ShizukuStatus = ShizukuStatus.NOT_INSTALLED,
@@ -38,6 +45,9 @@ data class UiState(
     val logText: String = "",
     val ssaidWarning: Boolean = false,
     val message: String? = null,
+    val settings: AppSettings = AppSettings(),
+    val screen: AppScreen = AppScreen.HOME,
+    val updateState: UpdateState = UpdateState.Idle,
 ) {
     val filteredApps: List<AppEntry>
         get() = PinnedAppsLogic.visibleApps(apps, pinnedPackages, query)
@@ -47,8 +57,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val scanner = AppScanner(application)
     private val pinnedStore = PinnedAppsStore(application)
-    private val _state = MutableStateFlow(UiState(pinnedPackages = pinnedStore.load()))
+    private val settingsStore = SettingsStore(application)
+    private val _state = MutableStateFlow(
+        UiState(
+            pinnedPackages = pinnedStore.load(),
+            settings = settingsStore.load(),
+        )
+    )
     val state: StateFlow<UiState> = _state.asStateFlow()
+
+    private val appVersion: String get() = BuildConfig.VERSION_NAME
+    private val updateUserAgent: String get() = UpdateLogic.userAgent(appVersion)
 
     private val controller = ShizukuController(
         context = application,
@@ -96,6 +115,134 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearMessage() {
         _state.update { it.copy(message = null) }
+    }
+
+    // --- Settings screen ---
+
+    fun openSettings() {
+        _state.update { it.copy(screen = AppScreen.SETTINGS, message = null) }
+    }
+
+    fun closeSettings() {
+        _state.update { it.copy(screen = AppScreen.HOME, message = null) }
+    }
+
+    fun setAutoPinOnInstall(enabled: Boolean) = updateSettings { it.copy(autoPinOnInstall = enabled) }
+
+    fun setAutoUnpinOnDelete(enabled: Boolean) = updateSettings { it.copy(autoUnpinOnDelete = enabled) }
+
+    fun setShowLogPanel(enabled: Boolean) = updateSettings { it.copy(showLogPanel = enabled) }
+
+    private fun updateSettings(transform: (AppSettings) -> AppSettings) {
+        val current = _state.value.settings
+        val next = transform(current)
+        if (next == current) return
+        settingsStore.save(next)
+        _state.update { it.copy(settings = next) }
+    }
+
+    // --- GitHub Releases updater ---
+
+    fun checkForUpdate() {
+        val update = _state.value.updateState
+        if (update is UpdateState.Checking || update is UpdateState.Downloading) return
+        _state.update { it.copy(updateState = UpdateState.Checking) }
+        viewModelScope.launch {
+            val result = UpdateChecker.fetchLatest(updateUserAgent)
+            val next = if (result.isSuccess) {
+                UpdateChecker.stateFor(appVersion, result.getOrNull())
+            } else {
+                val error = result.exceptionOrNull()
+                if (error is CancellationException) throw error
+                UpdateState.Failed(error?.message ?: "업데이트 확인에 실패했습니다.")
+            }
+            _state.update { it.copy(updateState = next) }
+        }
+    }
+
+    /** Downloads the APK of the release offered by `다운로드 및 설치` or `최신 버전 다시 받기`. */
+    fun downloadUpdate() {
+        val current = _state.value.updateState
+        if (current is UpdateState.Downloading) return
+        val release = when (current) {
+            is UpdateState.Available -> current.release
+            is UpdateState.UpToDate -> current.release
+            else -> null
+        } ?: return
+        if (release.apkUrl == null) {
+            _state.update {
+                it.copy(updateState = UpdateState.Failed("이 릴리스에는 APK 파일이 없습니다."))
+            }
+            return
+        }
+        _state.update {
+            it.copy(
+                updateState = UpdateState.Downloading(
+                    release = release,
+                    progress = DownloadProgress(0L, release.apkSize),
+                )
+            )
+        }
+        viewModelScope.launch {
+            val result = UpdateChecker.downloadApk(
+                context = getApplication<Application>(),
+                release = release,
+                userAgent = updateUserAgent,
+                onProgress = { downloaded, total ->
+                    _state.update { state ->
+                        val downloading = state.updateState as? UpdateState.Downloading
+                            ?: return@update state
+                        state.copy(
+                            updateState = downloading.copy(
+                                progress = DownloadProgress(
+                                    downloadedBytes = downloaded.coerceAtLeast(0L),
+                                    totalBytes = total ?: downloading.progress.totalBytes,
+                                )
+                            )
+                        )
+                    }
+                },
+            )
+            val file = result.getOrNull()
+            if (file == null) {
+                val error = result.exceptionOrNull()
+                if (error is CancellationException) throw error
+                _state.update {
+                    it.copy(updateState = UpdateState.Failed(error?.message ?: "다운로드에 실패했습니다."))
+                }
+                return@launch
+            }
+            // Keep the completed snapshot so the bar stays at 100% with received / total size.
+            val size = file.length()
+            val done = DownloadProgress(downloadedBytes = size, totalBytes = size)
+            _state.update { it.copy(updateState = UpdateState.Ready(release, file, done)) }
+            installApk(file)
+        }
+    }
+
+    /** Re-opens Android's installer for the APK that is already downloaded. */
+    fun installDownloaded() {
+        val ready = _state.value.updateState as? UpdateState.Ready ?: return
+        installApk(ready.file)
+    }
+
+    private fun installApk(file: java.io.File) {
+        when (UpdateInstaller.install(getApplication<Application>(), file)) {
+            UpdateInstaller.Outcome.LAUNCHED ->
+                _state.update { it.copy(message = null) }
+            UpdateInstaller.Outcome.NEEDS_PERMISSION ->
+                _state.update {
+                    it.copy(message = "‘앱 설치 허용’을 켠 뒤 [설치 화면 다시 열기]를 눌러 주세요.")
+                }
+            UpdateInstaller.Outcome.NO_INSTALLER ->
+                _state.update {
+                    it.copy(message = "이 기기에서 설치 화면을 열 수 없습니다. 파일 관리자에서 APK를 직접 열어 주세요.")
+                }
+            UpdateInstaller.Outcome.FILE_MISSING ->
+                _state.update {
+                    it.copy(message = "업데이트 파일이 없습니다. [업데이트 확인]부터 다시 해 주세요.")
+                }
+        }
     }
 
     fun refreshAll() {
@@ -228,7 +375,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val res = controller.run(cmd)
         refreshInstalled(userId)
         val installedNow = _state.value.installedPackages.contains(pkg)
-        if (installedNow) updatePinned { PinnedAppsLogic.pin(it, pkg) }
+        if (installedNow && _state.value.settings.autoPinOnInstall) {
+            updatePinned { PinnedAppsLogic.pin(it, pkg) }
+        }
         setLog(
             cmd,
             describe(res),
@@ -283,7 +432,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val res = controller.run(cmd)
         refreshInstalled(userId)
         val removed = !_state.value.installedPackages.contains(pkg)
-        // Deleting keeps the package pinned; unpinning is manual via the ★ toggle only.
+        // Deleting keeps the pin by default (삭제 시 자동 해제 is off); unpin manually via ★ or the toggle.
+        if (removed && _state.value.settings.autoUnpinOnDelete) {
+            updatePinned { PinnedAppsLogic.unpin(it, pkg) }
+        }
         setLog(
             cmd,
             describe(res),

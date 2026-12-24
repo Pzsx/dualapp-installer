@@ -9,7 +9,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Build date shown next to the version in the top bar (v1.0.3-261224). Pinned to Asia/Seoul:
+// Build date shown next to the version in the top bar (v1.0.4-261224). Pinned to Asia/Seoul:
 // CI runs in UTC, so a release built right after midnight KST would otherwise carry yesterday's date.
 val buildDate: String = SimpleDateFormat("yyMMdd", Locale.US)
     .apply { timeZone = TimeZone.getTimeZone("Asia/Seoul") }
@@ -23,8 +23,8 @@ android {
         applicationId = "com.pzlab.dualappinstaller"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5
+        versionName = "1.0.4"
 
         buildConfigField("String", "BUILD_DATE", "\"$buildDate\"")
     }
@@ -128,4 +128,7 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")
+    // Real org.json on the JVM (the android.jar stub throws in local unit tests) so
+    // UpdateLogic.parseRelease can be tested without Robolectric.
+    testImplementation("org.json:json:20240303")
 }

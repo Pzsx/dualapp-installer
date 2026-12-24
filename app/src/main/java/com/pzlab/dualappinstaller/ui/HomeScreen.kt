@@ -91,6 +91,7 @@ fun HomeScreen(
     onMovePinnedUp: (String) -> Unit,
     onMovePinnedDown: (String) -> Unit,
     onOpenDualMessengerSettings: () -> Unit,
+    onOpenSettings: () -> Unit,
     onDismissSsaid: () -> Unit,
     onDismissMessage: () -> Unit,
 ) {
@@ -111,6 +112,9 @@ fun HomeScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Default.Settings, contentDescription = "설정")
+                    }
                     IconButton(onClick = { showHelp = true }) {
                         Icon(
                             painter = painterResource(R.drawable.ic_help_outline),
@@ -211,7 +215,9 @@ fun HomeScreen(
                     }
                 }
             }
-            LogPanel(state)
+            if (state.settings.showLogPanel) {
+                LogPanel(state)
+            }
         }
     }
 
@@ -684,7 +690,8 @@ private fun HelpDialog(onDismiss: () -> Unit) {
                 HelpSection(
                     heading = "4. 상단 고정 · 순서",
                     body = "• 앱 오른쪽 별(★)을 눌러 고정/해제\n" +
-                        "• 복사 설치하면 자동으로 상단 고정, 해제는 ★ 버튼으로 직접\n" +
+                        "• 복사 설치하면 자동으로 상단 고정(⚙ 설정에서 끌 수 있음)\n" +
+                        "• 삭제 시 자동 해제는 기본 꺼짐(⚙ 설정에서 켤 수 있음)\n" +
                         "• 고정 앱이 2개 이상이면 [위로]·[아래로]로 순서를 바꿉니다\n" +
                         "• 처음 설치할 때는 Pickle가 고정되어 있습니다",
                 )
@@ -693,7 +700,14 @@ private fun HelpDialog(onDismiss: () -> Unit) {
                     body = "삼성 설정 → 유용한 기능 → 듀얼 메신저 전부 OFF → 재부팅 → 메신저 1개만 ON으로 새 번호(96, 97…) 생성 후 다시 복사 설치.",
                 )
                 HelpSection(
-                    heading = "6. 재발 방지 팁",
+                    heading = "6. 설정(⚙) · 앱 업데이트",
+                    body = "• ⚙ 설정 — 설치 시 자동 고정 · 삭제 시 자동 해제 · 실행 로그 표시를 켜고 끕니다\n" +
+                        "• 앱 업데이트 — [업데이트 확인]으로 GitHub Releases 최신 버전을 확인하고 [다운로드 및 설치]\n" +
+                        "• 최신 버전일 때도 [최신 버전 다시 받기]로 재설치할 수 있습니다\n" +
+                        "• 처음 설치할 때는 ‘앱 설치 허용’을 켜야 설치 화면이 열립니다",
+                )
+                HelpSection(
+                    heading = "7. 재발 방지 팁",
                     body = "• 기준 메신저 OFF 금지\n• vending 등 불필요한 시스템 앱 추가 금지\n• 업데이트는 메인(0)에서만 진행",
                 )
             }

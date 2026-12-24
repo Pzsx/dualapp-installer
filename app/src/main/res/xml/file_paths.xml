@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Paths the app's FileProvider hands out. Only the downloaded update APK is shared. -->
+<paths>
+    <cache-path name="updates" path="updates/" />
+</paths>
