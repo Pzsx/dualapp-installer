@@ -140,13 +140,14 @@ class PinnedAppsLogicTest {
     @Test
     fun sortAppsWithEmptyPinnedListIsAlphabetical() {
         val sorted = PinnedAppsLogic.sortApps(apps, emptyList())
+        // Latin labels sort before the Korean label ("카카오톡") in code point order.
         assertEquals(
             listOf(
                 "com.example.alpha",
                 "com.android.chrome",
                 "com.google.android.apps.maps",
-                "com.kakao.talk",
                 "com.pickle.client",
+                "com.kakao.talk",
             ),
             sorted.map { it.packageName },
         )
