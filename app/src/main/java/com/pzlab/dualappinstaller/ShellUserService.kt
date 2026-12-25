@@ -28,9 +28,14 @@ class ShellUserService : IUserService.Stub {
     }
 
     @Throws(RemoteException::class)
-    override fun runCommand(command: String?): String = exec(command ?: "")
+    override fun runCommand(command: String?): String = exec(command ?: "", COMMAND_TIMEOUT_SECONDS)
 
-    private fun exec(command: String): String {
+    /** Console command from the 실행 로그 panel: same `sh -c` run, timeout chosen by the app (15s). */
+    @Throws(RemoteException::class)
+    override fun runCommandTimeout(command: String?, timeoutSeconds: Int): String =
+        exec(command ?: "", timeoutSeconds.coerceIn(1, MAX_TIMEOUT_SECONDS).toLong())
+
+    private fun exec(command: String, timeoutSeconds: Long): String {
         var process: Process? = null
         return try {
             process = ProcessBuilder("/system/bin/sh", "-c", command)
@@ -46,11 +51,11 @@ class ShellUserService : IUserService.Stub {
                 }
             }
             reader.start()
-            val finished = process.waitFor(COMMAND_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            val finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS)
             if (!finished) {
                 process.destroyForcibly()
                 reader.join(1000)
-                ShellOutput.encode(-2, output.toString() + "\n[시간 초과 ${COMMAND_TIMEOUT_SECONDS}초]")
+                ShellOutput.encode(-2, output.toString() + "\n[시간 초과 ${timeoutSeconds}초 — 프로세스를 종료했습니다]")
             } else {
                 reader.join(2000)
                 ShellOutput.encode(process.exitValue(), output.toString())
@@ -66,5 +71,6 @@ class ShellUserService : IUserService.Stub {
 
     companion object {
         private const val COMMAND_TIMEOUT_SECONDS = 30L
+        private const val MAX_TIMEOUT_SECONDS = 60
     }
 }

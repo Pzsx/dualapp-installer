@@ -4,6 +4,7 @@ Shizuku(`uid=2000 shell`)를 이용해 **삼성 듀얼 메신저(DUAL_APP) 프�
 터미널 입력 없이 한 번에 복사 설치·실행·삭제하는 가벼운 안드로이드 앱입니다.
 v1.0.5부터는 Island·ADB 없이 **안드로이드 업무 프로필(관리 프로필)** 을 직접 만들고 관리할 수 있습니다.
 v1.0.6부터는 **게스트(전환형 독립 사용자)** 를 선택하면 `실행` 버튼을 숨기고 `복사 설치`·`삭제`만 제공합니다.
+v1.0.7부터는 **실행 로그 패널에서 셸 명령어를 직접 입력해 실행**할 수 있고(단발성 `uid=2000`, 15초 타임아웃), 캡슐 모양 버튼들이 슬림해졌습니다.
 
 - 패키지: `com.pzlab.dualappinstaller`
 - 최소 지원: Android 8.0 (API 26) / target 35
@@ -20,13 +21,18 @@ v1.0.6부터는 **게스트(전환형 독립 사용자)** 를 선택하면 `실�
    - `게스트`(DUAL_APP·업무 프로필·보안 폴더가 아닌 전환형 독립 사용자)를 선택하면 `실행` 버튼을 숨기고 `복사 설치`·`삭제`만 표시하며, 대상 프로필 카드에 `게스트는 설치·삭제만 지원합니다. 실행은 전환 후 이용하세요.` 안내를 보여 줍니다. ViewModel에서도 게스트에 `launchApp` 호출을 차단합니다.
 4. **상단 고정 · 순서 지정** — 복사 설치하면 자동 고정(⚙ 설정에서 끌 수 있음), 해제는 ★ 버튼으로 직접. 고정 앱이 2개 이상이면 `위로`·`아래로` 버튼으로 순서 변경. 고정 목록은 `SharedPreferences`에 저장되며 최초 설치 시에만 `com.pickle.client`가 기본 고정됩니다.
 5. **듀얼 메신저 설정 열기** — `DUAL_APP` 프로필이 없을 때 대상 프로필 카드의 `듀얼 메신저 설정 열기` 버튼으로 삼성 듀얼 메신저 설정 화면을 바로 엽니다(지원되지 않는 기기에서는 일반 설정으로 안전하게 대체).
-6. **결과 로그 · SSAID 크래시 감지** — 하단 `실행 로그` 패널은 기본 숨김(⚙ 설정의 `실행 로그 표시`를 켜면 홈 화면 아래에 접힌 상태로 나타나고, 헤더를 누르면 최근 명령 출력을 펼쳐 표시). 실행 후 1.5초 뒤 `logcat -b events -b crash -d -t 50`에서 `generateSsaidLocked` / `Ssaid settings not accessible` / `IllegalStateException`을 감지하면 전용 경고 카드 하나만 `⚠️ SSAID 크래시 감지: 삼성 설정 → 듀얼 메신저 OFF → 재부팅 → ON으로 새 프로필 생성 필요`를 표시합니다.
-7. **도움말(`?`)** — 상단 바에서 사전 준비·자동 탐지·버튼 설명·상단 고정·SSAID 대처·재발 방지 팁을 간단히 확인.
+6. **결과 로그 · 명령어 입력 · SSAID 크래시 감지** — 하단 `실행 로그` 패널은 기본 숨김(⚙ 설정의 `실행 로그 표시`를 켜면 홈 화면 아래에 접힌 상태로 나타나고, 헤더를 누르면 펼쳐 표시).
+   - **명령어 입력(v1.0.7)**: 펼친 패널의 입력창에 단발성 셸 명령어를 입력하고 `실행` — Shizuku 셸(`uid=2000`)에서 `sh -c <command>`로 실행하며 stdin·대화형 터미널은 지원하지 않습니다. stdout/stderr/exit code가 기존 로그 아래에 블록으로 추가됩니다.
+   - **안전장치**: 15초 타임아웃(초과 시 프로세스 강제 종료 후 `[시간 초과 15초]` 로그), 빈 입력 무시, 실행 중 버튼 비활성·로딩 표시, Shizuku 미연결 시 안내 메시지(크래시 없음).
+   - **편의 기능**: `복사`(전체 로그 클립보드 복사), `지우기`, 최근 실행한 명령어 칩(최대 5개, `SharedPreferences` 저장, 한 줄 가로 스크롤, 기록이 없으면 `pm list users` 등 기본 추천 칩).
+   - 실행 후 1.5초 뒤 `logcat -b events -b crash -d -t 50`에서 `generateSsaidLocked` / `Ssaid settings not accessible` / `IllegalStateException`을 감지하면 전용 경고 카드 하나만 `⚠️ SSAID 크래시 감지: 삼성 설정 → 듀얼 메신저 OFF → 재부팅 → ON으로 새 프로필 생성 필요`를 표시합니다.
+7. **도움말(`?`)** — 상단 바에서 사전 준비·자동 탐지·버튼 설명·상단 고정·SSAID 대처·실행 로그 명령어 입력·재발 방지 팁을 간단히 확인.
 8. **설정(⚙)** — 상단 바의 ⚙ 버튼으로 설정 화면을 엽니다(뒤로 가기로 홈 복귀). `dualapp_settings` SharedPreferences에 저장되는 토글:
    - `설치 시 자동 고정`(기본 ON) — 복사 설치 성공 시 상단 고정
    - `삭제 시 자동 해제`(기본 OFF) — 프로필에서 삭제 성공 시 상단 고정 해제
-   - `실행 로그 표시`(기본 OFF) — 홈 화면의 실행 로그 패널 표시 여부
-9. **앱 업데이트 (GitHub Releases)** — 설정 화면의 `앱 업데이트`에서 현재 버전(`v1.0.6-261224`, versionCode 7)을 보여 주고 `업데이트 확인`으로 공개 저장소 `Pzsx/dualapp-installer`의 `releases/latest`를 확인합니다. 새 버전이 있으면 릴리스 노트와 함께 `다운로드 및 설치`, 최신 버전이면 `최신 버전 다시 받기`로 재설치할 수 있습니다. 실제 다운로드 진행률(`%`, 받은 용량 / 전체 MB)을 표시하고 완료 시 100% 상태를 유지하며, `cacheDir/updates/<file>.apk`에 저장해 `FileProvider`로 안드로이드 설치 화면(`ACTION_VIEW` + `application/vnd.android.package-archive`)을 엽니다. `앱 설치 허용`이 꺼져 있으면 `ACTION_MANAGE_UNKNOWN_APP_SOURCES` 설정을 대신 엽니다. 추가 권한: `INTERNET`, `REQUEST_INSTALL_PACKAGES`.
+   - `실행 로그 표시`(기본 OFF) — 홈 화면의 실행 로그 패널 표시 여부(펼치면 명령어 입력·실행 가능)
+   - v1.0.7 UI: Material 3 기본 48dp 최소 터치 영역을 `LocalMinimumInteractiveComponentSize = 0.dp`로 해제하고 모든 캡슐 버튼(`SlimButton`·`SlimTonalButton`·`SlimOutlinedButton`·`SlimTextButton`)과 프로필 칩을 26~34dp 높이로 축소했습니다.
+9. **앱 업데이트 (GitHub Releases)** — 설정 화면의 `앱 업데이트`에서 현재 버전(`v1.0.7-261225`, versionCode 8)을 보여 주고 `업데이트 확인`으로 공개 저장소 `Pzsx/dualapp-installer`의 `releases/latest`를 확인합니다. 새 버전이 있으면 릴리스 노트와 함께 `다운로드 및 설치`, 최신 버전이면 `최신 버전 다시 받기`로 재설치할 수 있습니다. 실제 다운로드 진행률(`%`, 받은 용량 / 전체 MB)을 표시하고 완료 시 100% 상태를 유지하며, `cacheDir/updates/<file>.apk`에 저장해 `FileProvider`로 안드로이드 설치 화면(`ACTION_VIEW` + `application/vnd.android.package-archive`)을 엽니다. `앱 설치 허용`이 꺼져 있으면 `ACTION_MANAGE_UNKNOWN_APP_SOURCES` 설정을 대신 엽니다. 추가 권한: `INTERNET`, `REQUEST_INSTALL_PACKAGES`.
 10. **업무 프로필 만들기 · 삭제 (v1.0.5)** — ⚙ 설정 화면의 `업무 프로필` 영역에서 현재 상태를 확인합니다.
     - 상태 표시: `pm list users` 플래그(`FLAG_MANAGED_PROFILE = 0x20`)와 `UserManager.getUserProfiles()` / `UserManager.isManagedProfile()`로 감지하며 user id를 `10`으로 고정하지 않습니다. 오너(0)·Secure Folder(150)·`DUAL_APP`은 제외하고, 이미 업무 프로필(Island 등)이 있으면 `이미 업무 프로필이 있습니다 (user 10 · Island)`처럼 그대로 보여 줍니다.
     - `업무 프로필 만들기` — 업무 프로필이 없고 OS가 허용할 때(`PackageManager.FEATURE_MANAGED_USERS`, `DevicePolicyManager.isProvisioningAllowed(ACTION_PROVISION_MANAGED_PROFILE)`) 시스템 업무 프로필 설정 화면(`DevicePolicyManager.ACTION_PROVISION_MANAGED_PROFILE` + `EXTRA_PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME` → `WorkProfileAdminReceiver`)을 엽니다. 승인은 시스템 확인 화면에서 한 번만 합니다.
@@ -37,9 +43,9 @@ v1.0.6부터는 **게스트(전환형 독립 사용자)** 를 선택하면 `실�
 
 ## 구조
 
-- `ShizukuController` — Shizuku 바인더/권한 리스너와 `Shizuku.bindUserService`로 셸 UserService 바인딩.
-- `ShellUserService` — Shizuku 셸 프로세스(`uid=2000`)에서 `ProcessBuilder("/system/bin/sh", "-c", ...)`로 명령 실행. AIDL: `IUserService.aidl`.
-- `core/` — 순수 로직·파서(단위 테스트 대상): `PmUsersParser`, `InstalledPackagesParser`, `ResolveActivityParser`, `SsaidCrashDetector`, `ShellOutput`, `PinnedAppsLogic`, `UpdateLogic`, `WorkProfileLogic`(업무 프로필 플래그·상태·문구), `GuestModeLogic`(게스트 판별·실행 버튼 표시/차단 규칙).
+- `ShizukuController` — Shizuku 바인더/권한 리스너와 `Shizuku.bindUserService`로 셸 UserService 바인딩 (`run` 내부 명령, `runQuick` 로그 패널 단발 명령 15초 타임아웃).
+- `ShellUserService` — Shizuku 셸 프로세스(`uid=2000`)에서 `ProcessBuilder("/system/bin/sh", "-c", ...)`로 명령 실행. AIDL: `IUserService.aidl` (`runCommand` 30초, `runCommandTimeout` 호출자 지정 타임아웃).
+- `core/` — 순수 로직·파서(단위 테스트 대상): `PmUsersParser`, `InstalledPackagesParser`, `ResolveActivityParser`, `SsaidCrashDetector`, `ShellOutput`, `CommandConsoleLogic`(명령어 정규화·히스토리 5개·결과 포맷), `PinnedAppsLogic`, `UpdateLogic`, `WorkProfileLogic`(업무 프로필 플래그·상태·문구), `GuestModeLogic`(게스트 판별·실행 버튼 표시/차단 규칙).
 - `workprofile/` — `WorkProfileManager`(`DevicePolicyManager`/`UserManager` 상태 읽기, 프로비저닝 인텐트, 프로필 활성화), `WorkProfileAdminReceiver`(프로필 소유자 device admin), `ProvisioningSuccessActivity`(프로비저닝 완료 처리).
 - `update/` — `UpdateChecker`(GitHub `releases/latest` 조회·APK 다운로드, `HttpURLConnection`), `UpdateInstaller`(`FileProvider` + 시스템 설치 화면), `UpdateState`/`DownloadProgress`.
 - `SettingsStore` — ⚙ 설정 토글(`dualapp_settings` SharedPreferences).

@@ -51,6 +51,8 @@ class MainActivity : ComponentActivity() {
                         onOpenSettings = viewModel::openSettings,
                         onDismissSsaid = viewModel::clearSsaidWarning,
                         onDismissMessage = viewModel::clearMessage,
+                        onRunCommand = viewModel::runConsoleCommand,
+                        onClearLog = viewModel::clearLog,
                     )
                     AppScreen.SETTINGS -> SettingsScreen(
                         state = state,

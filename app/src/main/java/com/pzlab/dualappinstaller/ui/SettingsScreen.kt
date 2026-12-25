@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -27,12 +26,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -139,7 +136,7 @@ fun SettingsScreen(
                     HorizontalDivider()
                     SettingsSwitchRow(
                         title = "실행 로그 표시",
-                        subtitle = "홈 화면 아래에 실행 로그 패널을 표시합니다. 켜면 접힌 상태로 나타나며 헤더를 누르면 펼쳐집니다.",
+                        subtitle = "홈 화면 아래에 실행 로그 패널을 표시합니다. 켜면 접힌 상태로 나타나며 헤더를 누르면 펼쳐집니다. 펼치면 실행 로그 확인과 셸 명령어 입력·실행이 가능합니다.",
                         checked = state.settings.showLogPanel,
                         onCheckedChange = onShowLogPanelChange,
                     )
@@ -162,12 +159,12 @@ fun SettingsScreen(
                     SettingsHint("공개 저장소 ${UpdateLogic.REPO} 의 최신 릴리스와 비교합니다.")
 
                     val update = state.updateState
-                    Button(
+                    SlimButton(
                         onClick = onCheckUpdate,
                         enabled = update !is UpdateState.Checking && update !is UpdateState.Downloading,
                     ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
+                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(5.dp))
                         Text(if (update is UpdateState.Checking) "확인 중…" else "업데이트 확인")
                     }
 
@@ -231,29 +228,32 @@ private fun WorkProfileCard(
             }
             when {
                 wp.canCreate -> {
-                    Button(
+                    SlimButton(
                         onClick = onCreateWorkProfile,
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth(),
+                        wide = true,
                     ) {
                         Text("업무 프로필 만들기")
                     }
                 }
                 wp.present && wp.ownedByThisApp -> {
-                    OutlinedButton(
+                    SlimOutlinedButton(
                         onClick = { confirmDelete = true },
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth(),
+                        wide = true,
                     ) {
                         Text("업무 프로필 삭제")
                     }
                 }
                 wp.present || !wp.supported -> Unit
                 else -> {
-                    OutlinedButton(
+                    SlimOutlinedButton(
                         onClick = onOpenAccountSettings,
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth(),
+                        wide = true,
                     ) {
                         Text("계정 설정 열기")
                     }
@@ -276,7 +276,7 @@ private fun WorkProfileCard(
                 )
             },
             confirmButton = {
-                TextButton(
+                SlimTextButton(
                     onClick = {
                         confirmDelete = false
                         onDeleteWorkProfile()
@@ -286,7 +286,7 @@ private fun WorkProfileCard(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("취소") }
+                SlimTextButton(onClick = { confirmDelete = false }) { Text("취소") }
             },
         )
     }
@@ -329,7 +329,7 @@ private fun SettingsMessageCard(message: String, onDismiss: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onDismiss) { Text("닫기") }
+            SlimTextButton(onClick = onDismiss) { Text("닫기") }
         }
     }
 }
@@ -375,7 +375,7 @@ private fun UpToDateContent(state: UpdateState.UpToDate, onDownload: () -> Unit)
         latest.apkUrl == null ->
             SettingsHint("이 릴리스에는 APK 파일이 없습니다.")
         else -> {
-            OutlinedButton(onClick = onDownload) { Text("최신 버전 다시 받기") }
+            SlimOutlinedButton(onClick = onDownload) { Text("최신 버전 다시 받기") }
             SettingsHint(
                 "지금 버전의 설치 파일(${latest.apkName ?: "APK"})을 다시 내려받은 뒤 안드로이드 설치 화면을 엽니다."
             )
@@ -405,7 +405,7 @@ private fun AvailableContent(state: UpdateState.Available, onDownload: () -> Uni
     if (state.release.apkUrl == null) {
         SettingsHint("이 릴리스에는 APK 파일이 없습니다. GitHub 저장소에서 직접 받아 주세요.")
     } else {
-        Button(onClick = onDownload) { Text("다운로드 및 설치") }
+        SlimButton(onClick = onDownload) { Text("다운로드 및 설치") }
         SettingsHint("APK를 내려받은 뒤 안드로이드 설치 화면을 엽니다.")
     }
 }
@@ -429,7 +429,7 @@ private fun ReadyContent(state: UpdateState.Ready, onInstall: () -> Unit) {
     )
     DownloadProgressView(state.progress)
     SettingsHint("설치 화면이 열리지 않았다면 아래 버튼을 눌러 주세요.")
-    OutlinedButton(onClick = onInstall) { Text("설치 화면 다시 열기") }
+    SlimOutlinedButton(onClick = onInstall) { Text("설치 화면 다시 열기") }
 }
 
 @Composable
@@ -439,7 +439,7 @@ private fun FailedContent(state: UpdateState.Failed, onRetry: () -> Unit) {
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.error,
     )
-    OutlinedButton(onClick = onRetry) { Text("다시 확인") }
+    SlimOutlinedButton(onClick = onRetry) { Text("다시 확인") }
 }
 
 /**

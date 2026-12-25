@@ -1,6 +1,7 @@
 package com.pzlab.dualappinstaller
 
 import android.content.Context
+import com.pzlab.dualappinstaller.core.CommandConsoleLogic
 
 /**
  * Behaviour toggles edited on the ⚙ settings screen, stored in SharedPreferences.
@@ -56,6 +57,18 @@ class SettingsStore(context: Context) {
         prefs.edit().putBoolean(KEY_WORK_PROFILE_OWNED_PENDING, pending).apply()
     }
 
+    // --- Console command history (v1.0.7) ---
+
+    /** Recent one-off shell commands typed into the 실행 로그 panel (newest first, max 5). */
+    fun loadCommandHistory(): List<String> =
+        CommandConsoleLogic.decodeHistory(prefs.getString(KEY_COMMAND_HISTORY, null))
+
+    fun saveCommandHistory(history: List<String>) {
+        prefs.edit()
+            .putString(KEY_COMMAND_HISTORY, CommandConsoleLogic.encodeHistory(history))
+            .apply()
+    }
+
     private companion object {
         const val PREFS_NAME = "dualapp_settings"
         const val KEY_AUTO_PIN_ON_INSTALL = "auto_pin_on_install"
@@ -63,6 +76,7 @@ class SettingsStore(context: Context) {
         const val KEY_SHOW_LOG_PANEL = "show_log_panel"
         const val KEY_WORK_PROFILE_OWNED_ID = "work_profile_owned_id"
         const val KEY_WORK_PROFILE_OWNED_PENDING = "work_profile_owned_pending"
+        const val KEY_COMMAND_HISTORY = "command_history"
         const val NO_PROFILE_ID = -1
     }
 }

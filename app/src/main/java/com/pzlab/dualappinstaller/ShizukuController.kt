@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import com.pzlab.dualappinstaller.core.CommandConsoleLogic
 import com.pzlab.dualappinstaller.core.ShizukuStatus
 import com.pzlab.dualappinstaller.core.ShellOutput
 import com.pzlab.dualappinstaller.core.ShellResult
@@ -157,6 +158,22 @@ class ShizukuController(
         }
         try {
             ShellOutput.decode(svc.runCommand(command))
+        } catch (t: Throwable) {
+            ShellResult(-1, "명령 실행 오류: ${t.message ?: t.javaClass.simpleName}")
+        }
+    }
+
+    /**
+     * One-off console command from the 실행 로그 panel: runs as uid=2000 with the 15 second
+     * timeout enforced inside [ShellUserService.runCommandTimeout].
+     */
+    suspend fun runQuick(command: String): ShellResult = withContext(Dispatchers.IO) {
+        val svc = service
+        if (svc == null) {
+            return@withContext ShellResult(-1, "Shizuku 셸 서비스가 연결되지 않았습니다.")
+        }
+        try {
+            ShellOutput.decode(svc.runCommandTimeout(command, CommandConsoleLogic.TIMEOUT_SECONDS))
         } catch (t: Throwable) {
             ShellResult(-1, "명령 실행 오류: ${t.message ?: t.javaClass.simpleName}")
         }

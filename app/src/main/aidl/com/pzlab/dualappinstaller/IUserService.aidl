@@ -7,4 +7,7 @@ interface IUserService {
     void exit() = 1;
 
     String runCommand(String command) = 2;
+
+    // One-off console command with a caller-chosen timeout in seconds (v1.0.7: 15s).
+    String runCommandTimeout(String command, int timeoutSeconds) = 3;
 }

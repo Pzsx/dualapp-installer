@@ -1,7 +1,10 @@
 package com.pzlab.dualappinstaller.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +25,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -34,23 +40,19 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,9 +64,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,11 +79,13 @@ import com.pzlab.dualappinstaller.BuildConfig
 import com.pzlab.dualappinstaller.R
 import com.pzlab.dualappinstaller.UiState
 import com.pzlab.dualappinstaller.core.AppEntry
+import com.pzlab.dualappinstaller.core.CommandConsoleLogic
 import com.pzlab.dualappinstaller.core.GuestModeLogic
 import com.pzlab.dualappinstaller.core.SSAID_NOTICE
 import com.pzlab.dualappinstaller.core.ShizukuStatus
 import com.pzlab.dualappinstaller.core.ShizukuStatusText
 import com.pzlab.dualappinstaller.core.WorkProfileLogic
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -96,6 +105,8 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onDismissSsaid: () -> Unit,
     onDismissMessage: () -> Unit,
+    onRunCommand: (String) -> Unit,
+    onClearLog: () -> Unit,
 ) {
     var deleteCandidate by remember { mutableStateOf<AppEntry?>(null) }
     var showHelp by remember { mutableStateOf(false) }
@@ -220,7 +231,7 @@ fun HomeScreen(
                 }
             }
             if (state.settings.showLogPanel) {
-                LogPanel(state)
+                LogPanel(state = state, onRunCommand = onRunCommand, onClearLog = onClearLog)
             }
         }
     }
@@ -233,7 +244,7 @@ fun HomeScreen(
                 Text("${app.label} (${app.packageName})을(를) 프로필 ${state.selectedUserId ?: 0}에서 삭제할까요?\n메인 프로필의 앱은 그대로 유지됩니다.")
             },
             confirmButton = {
-                TextButton(
+                SlimTextButton(
                     onClick = {
                         onDelete(app.packageName)
                         deleteCandidate = null
@@ -243,7 +254,7 @@ fun HomeScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deleteCandidate = null }) { Text("취소") }
+                SlimTextButton(onClick = { deleteCandidate = null }) { Text("취소") }
             },
         )
     }
@@ -296,10 +307,7 @@ private fun StatusBar(state: UiState, onRequestPermission: () -> Unit) {
                 Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (state.shizukuStatus == ShizukuStatus.PERMISSION_REQUIRED) {
-                Button(
-                    onClick = onRequestPermission,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                ) {
+                SlimButton(onClick = onRequestPermission) {
                     Text("권한 요청")
                 }
             }
@@ -323,12 +331,11 @@ private fun TargetProfileCard(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("대상 프로필", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                OutlinedButton(
+                SlimOutlinedButton(
                     onClick = onRefresh,
                     enabled = state.busyPackage == null,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("새로고침")
                 }
@@ -341,21 +348,32 @@ private fun TargetProfileCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(8.dp))
-                Button(
+                SlimButton(
                     onClick = onOpenDualMessengerSettings,
                     modifier = Modifier.fillMaxWidth(),
+                    wide = true,
                 ) {
-                    Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("듀얼 메신저 설정 열기")
                 }
             } else {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     state.users.forEach { user ->
                         FilterChip(
                             selected = user.id == state.selectedUserId,
                             onClick = { onSelectUser(user.id) },
-                            label = { Text(WorkProfileLogic.chipLabel(user)) },
+                            modifier = Modifier.height(SlimButtonDefaults.ChipHeight),
+                            label = {
+                                Text(
+                                    WorkProfileLogic.chipLabel(user),
+                                    style = SlimButtonDefaults.SmallLabelStyle,
+                                    maxLines = 1,
+                                )
+                            },
                         )
                     }
                 }
@@ -368,11 +386,8 @@ private fun TargetProfileCard(
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = onOpenDualMessengerSettings,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                ) {
-                    Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
+                SlimOutlinedButton(onClick = onOpenDualMessengerSettings) {
+                    Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("듀얼 메신저 설정 열기")
                 }
@@ -398,7 +413,7 @@ private fun SsaidWarningCard(onDismiss: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onDismiss) { Text("닫기") }
+            SlimTextButton(onClick = onDismiss) { Text("닫기") }
         }
     }
 }
@@ -420,7 +435,7 @@ private fun MessageCard(message: String, onDismiss: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onDismiss) { Text("닫기") }
+            SlimTextButton(onClick = onDismiss) { Text("닫기") }
         }
     }
 }
@@ -544,31 +559,30 @@ private fun AppRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                val compact = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                FilledTonalButton(onClick = onCopyInstall, enabled = enabled, contentPadding = compact) {
+                SlimTonalButton(onClick = onCopyInstall, enabled = enabled) {
                     Text("복사 설치")
                 }
                 if (installed) {
                     if (GuestModeLogic.showLaunchButton(installed, isGuest)) {
-                        FilledTonalButton(onClick = onLaunch, enabled = enabled, contentPadding = compact) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                        SlimTonalButton(onClick = onLaunch, enabled = enabled) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(2.dp))
                             Text("실행")
                         }
                     }
-                    OutlinedButton(onClick = onDelete, enabled = enabled, contentPadding = compact) {
-                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                    SlimOutlinedButton(onClick = onDelete, enabled = enabled) {
+                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(2.dp))
                         Text("삭제")
                     }
                 }
                 if (pinned && showReorder) {
-                    OutlinedButton(onClick = onMoveUp, enabled = canMoveUp, contentPadding = compact) {
-                        Icon(Icons.Default.KeyboardArrowUp, contentDescription = null, modifier = Modifier.size(16.dp))
+                    SlimOutlinedButton(onClick = onMoveUp, enabled = canMoveUp) {
+                        Icon(Icons.Default.KeyboardArrowUp, contentDescription = null, modifier = Modifier.size(15.dp))
                         Text("위로")
                     }
-                    OutlinedButton(onClick = onMoveDown, enabled = canMoveDown, contentPadding = compact) {
-                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(16.dp))
+                    SlimOutlinedButton(onClick = onMoveDown, enabled = canMoveDown) {
+                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(15.dp))
                         Text("아래로")
                     }
                 }
@@ -597,13 +611,33 @@ private fun StatusBadge(installed: Boolean, targetUserId: Int?) {
 }
 
 @Composable
-private fun LogPanel(state: UiState) {
+private fun LogPanel(state: UiState, onRunCommand: (String) -> Unit, onClearLog: () -> Unit) {
     // Collapsed by default so the app list gets the whole screen; tap the header to expand.
     var expanded by remember { mutableStateOf(false) }
+    var command by remember { mutableStateOf("") }
+    var copied by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
+    val clipboard = LocalClipboardManager.current
+    val canRun = state.serviceReady && !state.commandRunning
+    val suggestions = CommandConsoleLogic.suggestions(state.commandHistory)
+
     LaunchedEffect(state.logText, expanded) {
         if (expanded) scroll.scrollTo(scroll.maxValue)
     }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1500)
+            copied = false
+        }
+    }
+    fun submit() {
+        val cmd = CommandConsoleLogic.normalize(command) ?: return
+        if (state.commandRunning) return
+        onRunCommand(cmd)
+        // Keep the text when Shizuku is not ready so it can be retried after connecting.
+        if (state.serviceReady) command = ""
+    }
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -645,7 +679,93 @@ private fun LogPanel(state: UiState) {
                 )
             }
             if (expanded) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    BasicTextField(
+                        value = command,
+                        onValueChange = { command = it.replace("\n", " ") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        enabled = !state.commandRunning,
+                        textStyle = TextStyle(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { submit() }),
+                        decorationBox = { inner ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(34.dp)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(MaterialTheme.colorScheme.surface)
+                                    .border(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                                        RoundedCornerShape(9.dp),
+                                    )
+                                    .padding(horizontal = 10.dp),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                if (command.isEmpty()) {
+                                    Text(
+                                        "셸 명령어 입력 (예: pm list users)",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                inner()
+                            }
+                        },
+                    )
+                    SlimButton(onClick = { submit() }, enabled = canRun && command.isNotBlank()) {
+                        if (state.commandRunning) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(12.dp),
+                                strokeWidth = 1.5.dp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text("실행 중")
+                        } else {
+                            Text("실행")
+                        }
+                    }
+                }
+                Spacer(Modifier.height(5.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    suggestions.forEach { item ->
+                        CommandChip(
+                            text = item,
+                            enabled = !state.commandRunning,
+                            onClick = { command = item },
+                        )
+                    }
+                }
+                if (!state.serviceReady) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Shizuku 셸 서비스가 연결되면 명령을 실행할 수 있습니다.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                Spacer(Modifier.height(5.dp))
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -659,7 +779,65 @@ private fun LogPanel(state: UiState) {
                         lineHeight = 15.sp,
                     )
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    if (copied) {
+                        Text(
+                            "복사됨",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    SlimTextButton(
+                        onClick = {
+                            if (state.logText.isNotBlank()) {
+                                clipboard.setText(AnnotatedString(state.logText))
+                                copied = true
+                            }
+                        },
+                        enabled = state.logText.isNotBlank(),
+                    ) {
+                        Text("복사")
+                    }
+                    SlimTextButton(
+                        onClick = onClearLog,
+                        enabled = state.logText.isNotBlank() || state.logTitle.isNotBlank(),
+                    ) {
+                        Text("지우기")
+                    }
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun CommandChip(text: String, enabled: Boolean, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.5f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+        modifier = Modifier
+            .height(26.dp)
+            .clip(RoundedCornerShape(50))
+            .clickable(enabled = enabled, onClick = onClick),
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 9.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -731,13 +909,17 @@ private fun HelpDialog(onDismiss: () -> Unit) {
                         "• 처음 설치할 때는 ‘앱 설치 허용’을 켜야 설치 화면이 열립니다",
                 )
                 HelpSection(
-                    heading = "8. 재발 방지 팁",
+                    heading = "8. 실행 로그 명령어 입력",
+                    body = "⚙ 설정에서 실행 로그 표시를 켜고 로그 패널을 펼치면 셸 명령어를 한 번씩 실행할 수 있습니다(단발성 uid=2000, 대화형 터미널 미지원, 15초 타임아웃).",
+                )
+                HelpSection(
+                    heading = "9. 재발 방지 팁",
                     body = "• 기준 메신저 OFF 금지\n• vending 등 불필요한 시스템 앱 추가 금지\n• 업데이트는 메인(0)에서만 진행",
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("닫기") }
+            SlimTextButton(onClick = onDismiss) { Text("닫기") }
         },
     )
 }

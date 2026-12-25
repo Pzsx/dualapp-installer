@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pzlab.dualappinstaller.core.AndroidUser
 import com.pzlab.dualappinstaller.core.AppEntry
+import com.pzlab.dualappinstaller.core.CommandConsoleLogic
 import com.pzlab.dualappinstaller.core.GuestModeLogic
 import com.pzlab.dualappinstaller.core.InstalledPackagesParser
 import com.pzlab.dualappinstaller.core.PinnedAppsLogic
@@ -49,6 +50,8 @@ data class UiState(
     val busyLabel: String? = null,
     val logTitle: String = "",
     val logText: String = "",
+    val commandHistory: List<String> = emptyList(),
+    val commandRunning: Boolean = false,
     val ssaidWarning: Boolean = false,
     val message: String? = null,
     val settings: AppSettings = AppSettings(),
@@ -74,6 +77,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         UiState(
             pinnedPackages = pinnedStore.load(),
             settings = settingsStore.load(),
+            commandHistory = settingsStore.loadCommandHistory(),
         )
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -137,6 +141,51 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearMessage() {
         _state.update { it.copy(message = null) }
+    }
+
+    // --- 실행 로그: one-off shell command console (v1.0.7) ---
+
+    /**
+     * Runs a one-off command typed in the 로그 panel as Shizuku shell (uid=2000) with a 15s
+     * timeout. Blank input is ignored, a second submission is ignored while one is running,
+     * and a missing Shizuku service shows guidance instead of crashing.
+     */
+    fun runConsoleCommand(raw: String) {
+        val cmd = CommandConsoleLogic.normalize(raw) ?: return
+        val st = _state.value
+        if (st.commandRunning) return
+        if (!st.serviceReady) {
+            _state.update { it.copy(message = CommandConsoleLogic.NEEDS_SHIZUKU_MESSAGE) }
+            return
+        }
+        val history = CommandConsoleLogic.addHistory(st.commandHistory, cmd)
+        settingsStore.saveCommandHistory(history)
+        _state.update { it.copy(commandRunning = true, commandHistory = history) }
+        viewModelScope.launch {
+            try {
+                val res = controller.runQuick(cmd)
+                val entry = CommandConsoleLogic.formatEntry(cmd, res)
+                _state.update {
+                    it.copy(
+                        logTitle = cmd,
+                        logText = CommandConsoleLogic.appendLog(it.logText, entry),
+                        commandRunning = false,
+                    )
+                }
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                _state.update {
+                    it.copy(
+                        commandRunning = false,
+                        message = "명령 실행 오류: ${t.message ?: t.javaClass.simpleName}",
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearLog() {
+        _state.update { it.copy(logTitle = "", logText = "") }
     }
 
     // --- Settings screen ---
