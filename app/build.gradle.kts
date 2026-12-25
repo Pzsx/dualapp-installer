@@ -9,7 +9,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Build date shown next to the version in the top bar (v1.0.7-261225). Pinned to Asia/Seoul:
+// Build date shown next to the version in the top bar (v1.0.8-261225). Pinned to Asia/Seoul:
 // CI runs in UTC, so a release built right after midnight KST would otherwise carry yesterday's date.
 val buildDate: String = SimpleDateFormat("yyMMdd", Locale.US)
     .apply { timeZone = TimeZone.getTimeZone("Asia/Seoul") }
@@ -23,8 +23,8 @@ android {
         applicationId = "com.pzlab.dualappinstaller"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.0.7"
+        versionCode = 9
+        versionName = "1.0.8"
 
         buildConfigField("String", "BUILD_DATE", "\"$buildDate\"")
     }

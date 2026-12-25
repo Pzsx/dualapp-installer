@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.pzlab.dualappinstaller.core.AndroidUser
 import com.pzlab.dualappinstaller.core.AppEntry
 import com.pzlab.dualappinstaller.core.CommandConsoleLogic
+import com.pzlab.dualappinstaller.core.DeepLinkLogic
 import com.pzlab.dualappinstaller.core.GuestModeLogic
 import com.pzlab.dualappinstaller.core.InstalledPackagesParser
 import com.pzlab.dualappinstaller.core.PinnedAppsLogic
@@ -88,6 +89,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Latest `pm list users` output (empty until the Shizuku shell service has answered). */
     private var pmUsers: List<AndroidUser> = emptyList()
 
+    /** Profile asked for by an App Link (`?user=96`), applied once the profile list is known. */
+    private var pendingDeepLinkUserId: Int? = null
+
     private val controller = ShizukuController(
         context = application,
         onStatusChanged = { status, uid ->
@@ -116,6 +120,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun requestShizukuPermission() = controller.requestPermission()
+
+    /**
+     * Handles the app's official App Link (https://pzsx.github.io/open/dualapp?user=96).
+     * Without `user` it only brings the app home; with `user` it selects that profile when it
+     * exists, or waits for the first profile list when the shell has not answered yet.
+     */
+    fun handleDeepLink(url: String?) {
+        if (!DeepLinkLogic.isAppLink(url)) return
+        _state.update { it.copy(screen = AppScreen.HOME) }
+        val requested = DeepLinkLogic.parseUserId(url) ?: return
+        val users = _state.value.users
+        if (users.isEmpty()) {
+            pendingDeepLinkUserId = requested
+            return
+        }
+        pendingDeepLinkUserId = null
+        if (users.none { it.id == requested }) {
+            _state.update { it.copy(message = DeepLinkLogic.notFoundMessage(requested)) }
+            return
+        }
+        selectUser(requested)
+    }
 
     fun setQuery(value: String) {
         _state.update { it.copy(query = value) }
@@ -472,10 +498,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val candidates = PmUsersParser.candidates(allUsers)
             val chips = PmUsersParser.chips(candidates)
             val current = _state.value.selectedUserId
-            val selected = if (candidates.any { it.id == current }) {
-                current
-            } else {
-                PmUsersParser.defaultSelection(candidates)?.id
+            val requested = pendingDeepLinkUserId
+            val requestedFound = requested != null && candidates.any { it.id == requested }
+            val missingRequested = if (requested != null && !requestedFound) requested else null
+            if (requested != null) pendingDeepLinkUserId = null
+            val selected = when {
+                requestedFound -> requested
+                candidates.any { it.id == current } -> current
+                else -> PmUsersParser.defaultSelection(candidates)?.id
             }
             _state.update { it.copy(users = chips, selectedUserId = selected) }
             if (selected == null) {
@@ -496,7 +526,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     installedPackages = installed,
                     logTitle = "pm list packages --user $selected",
                     logText = describe(packagesRes),
-                    message = if (!silent) "프로필 $selected 기준으로 새로고침했습니다." else it.message,
+                    message = when {
+                        missingRequested != null -> DeepLinkLogic.notFoundMessage(missingRequested)
+                        !silent -> "프로필 $selected 기준으로 새로고침했습니다."
+                        else -> it.message
+                    },
                 )
             }
         } catch (t: Throwable) {

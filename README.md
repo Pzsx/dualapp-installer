@@ -5,6 +5,7 @@ Shizuku(`uid=2000 shell`)를 이용해 **삼성 듀얼 메신저(DUAL_APP) 프�
 v1.0.5부터는 Island·ADB 없이 **안드로이드 업무 프로필(관리 프로필)** 을 직접 만들고 관리할 수 있습니다.
 v1.0.6부터는 **게스트(전환형 독립 사용자)** 를 선택하면 `실행` 버튼을 숨기고 `복사 설치`·`삭제`만 제공합니다.
 v1.0.7부터는 **실행 로그 패널에서 셸 명령어를 직접 입력해 실행**할 수 있고(단발성 `uid=2000`, 15초 타임아웃), 캡슐 모양 버튼들이 슬림해졌습니다.
+v1.0.8부터는 **공식 App Link** `https://pzsx.github.io/open/dualapp`로 앱을 바로 열 수 있고, `?user=96`처럼 원하는 프로필 번호를 붙이면 열리면서 그 프로필이 자동 선택됩니다.
 
 - 패키지: `com.pzlab.dualappinstaller`
 - 최소 지원: Android 8.0 (API 26) / target 35
@@ -32,8 +33,11 @@ v1.0.7부터는 **실행 로그 패널에서 셸 명령어를 직접 입력해 �
    - `삭제 시 자동 해제`(기본 OFF) — 프로필에서 삭제 성공 시 상단 고정 해제
    - `실행 로그 표시`(기본 OFF) — 홈 화면의 실행 로그 패널 표시 여부(펼치면 명령어 입력·실행 가능)
    - v1.0.7 UI: Material 3 기본 48dp 최소 터치 영역을 `LocalMinimumInteractiveComponentSize = 0.dp`로 해제하고 모든 캡슐 버튼(`SlimButton`·`SlimTonalButton`·`SlimOutlinedButton`·`SlimTextButton`)과 프로필 칩을 26~34dp 높이로 축소했습니다.
-9. **앱 업데이트 (GitHub Releases)** — 설정 화면의 `앱 업데이트`에서 현재 버전(`v1.0.7-261225`, versionCode 8)을 보여 주고 `업데이트 확인`으로 공개 저장소 `Pzsx/dualapp-installer`의 `releases/latest`를 확인합니다. 새 버전이 있으면 릴리스 노트와 함께 `다운로드 및 설치`, 최신 버전이면 `최신 버전 다시 받기`로 재설치할 수 있습니다. 실제 다운로드 진행률(`%`, 받은 용량 / 전체 MB)을 표시하고 완료 시 100% 상태를 유지하며, `cacheDir/updates/<file>.apk`에 저장해 `FileProvider`로 안드로이드 설치 화면(`ACTION_VIEW` + `application/vnd.android.package-archive`)을 엽니다. `앱 설치 허용`이 꺼져 있으면 `ACTION_MANAGE_UNKNOWN_APP_SOURCES` 설정을 대신 엽니다. 추가 권한: `INTERNET`, `REQUEST_INSTALL_PACKAGES`.
-10. **업무 프로필 만들기 · 삭제 (v1.0.5)** — ⚙ 설정 화면의 `업무 프로필` 영역에서 현재 상태를 확인합니다.
+9. **공식 App Link (v1.0.8)** — `https://pzsx.github.io/open/dualapp`(host `pzsx.github.io`, pathPrefix `/open/dualapp`, `android:autoVerify="true"`)로 앱이 열립니다. 링크는 `https://pzsx.github.io/.well-known/assetlinks.json`의 release 서명 지문으로 검증됩니다.
+   - `?user=96` 쿼리가 있으면 해당 번호의 프로필이 목록에 있을 때 자동 선택하고(`selectUser`), 없으면 기본 프로필을 선택한 뒤 안내 메시지를 보여 줍니다. 프로필 목록을 아직 못 받았으면 셸 연결 후 첫 목록에서 적용합니다. 순수 파싱 규칙은 `core/DeepLinkLogic`(단위 테스트 포함).
+   - 앱 미설치 시 보이는 안내 페이지: `https://pzsx.github.io/open/dualapp/` (최신 GitHub Release 다운로드 링크).
+10. **앱 업데이트 (GitHub Releases)** — 설정 화면의 `앱 업데이트`에서 현재 버전(`v1.0.8-261225`, versionCode 9)을 보여 주고 `업데이트 확인`으로 공개 저장소 `Pzsx/dualapp-installer`의 `releases/latest`를 확인합니다. 새 버전이 있으면 릴리스 노트와 함께 `다운로드 및 설치`, 최신 버전이면 `최신 버전 다시 받기`로 재설치할 수 있습니다. 실제 다운로드 진행률(`%`, 받은 용량 / 전체 MB)을 표시하고 완료 시 100% 상태를 유지하며, `cacheDir/updates/<file>.apk`에 저장해 `FileProvider`로 안드로이드 설치 화면(`ACTION_VIEW` + `application/vnd.android.package-archive`)을 엽니다. `앱 설치 허용`이 꺼져 있으면 `ACTION_MANAGE_UNKNOWN_APP_SOURCES` 설정을 대신 엽니다. 추가 권한: `INTERNET`, `REQUEST_INSTALL_PACKAGES`.
+11. **업무 프로필 만들기 · 삭제 (v1.0.5)** — ⚙ 설정 화면의 `업무 프로필` 영역에서 현재 상태를 확인합니다.
     - 상태 표시: `pm list users` 플래그(`FLAG_MANAGED_PROFILE = 0x20`)와 `UserManager.getUserProfiles()` / `UserManager.isManagedProfile()`로 감지하며 user id를 `10`으로 고정하지 않습니다. 오너(0)·Secure Folder(150)·`DUAL_APP`은 제외하고, 이미 업무 프로필(Island 등)이 있으면 `이미 업무 프로필이 있습니다 (user 10 · Island)`처럼 그대로 보여 줍니다.
     - `업무 프로필 만들기` — 업무 프로필이 없고 OS가 허용할 때(`PackageManager.FEATURE_MANAGED_USERS`, `DevicePolicyManager.isProvisioningAllowed(ACTION_PROVISION_MANAGED_PROFILE)`) 시스템 업무 프로필 설정 화면(`DevicePolicyManager.ACTION_PROVISION_MANAGED_PROFILE` + `EXTRA_PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME` → `WorkProfileAdminReceiver`)을 엽니다. 승인은 시스템 확인 화면에서 한 번만 합니다.
     - 시스템이 새 프로필을 만들면서 이 앱을 프로필에 복사하고 `WorkProfileAdminReceiver`를 프로필 소유자(profile owner)로 지정합니다. 프로필 안에서 `ACTION_PROVISIONING_SUCCESSFUL`(`ProvisioningSuccessActivity`) / `ACTION_PROFILE_PROVISIONING_COMPLETE`(`WorkProfileAdminReceiver`)를 받아 `setProfileName("업무 프로필")`·`setProfileEnabled()`로 프로필을 활성화합니다.
@@ -45,7 +49,7 @@ v1.0.7부터는 **실행 로그 패널에서 셸 명령어를 직접 입력해 �
 
 - `ShizukuController` — Shizuku 바인더/권한 리스너와 `Shizuku.bindUserService`로 셸 UserService 바인딩 (`run` 내부 명령, `runQuick` 로그 패널 단발 명령 15초 타임아웃).
 - `ShellUserService` — Shizuku 셸 프로세스(`uid=2000`)에서 `ProcessBuilder("/system/bin/sh", "-c", ...)`로 명령 실행. AIDL: `IUserService.aidl` (`runCommand` 30초, `runCommandTimeout` 호출자 지정 타임아웃).
-- `core/` — 순수 로직·파서(단위 테스트 대상): `PmUsersParser`, `InstalledPackagesParser`, `ResolveActivityParser`, `SsaidCrashDetector`, `ShellOutput`, `CommandConsoleLogic`(명령어 정규화·히스토리 5개·결과 포맷), `PinnedAppsLogic`, `UpdateLogic`, `WorkProfileLogic`(업무 프로필 플래그·상태·문구), `GuestModeLogic`(게스트 판별·실행 버튼 표시/차단 규칙).
+- `core/` — 순수 로직·파서(단위 테스트 대상): `PmUsersParser`, `InstalledPackagesParser`, `ResolveActivityParser`, `SsaidCrashDetector`, `ShellOutput`, `CommandConsoleLogic`(명령어 정규화·히스토리 5개·결과 포맷), `DeepLinkLogic`(App Link 경로·`?user=` 파싱), `PinnedAppsLogic`, `UpdateLogic`, `WorkProfileLogic`(업무 프로필 플래그·상태·문구), `GuestModeLogic`(게스트 판별·실행 버튼 표시/차단 규칙).
 - `workprofile/` — `WorkProfileManager`(`DevicePolicyManager`/`UserManager` 상태 읽기, 프로비저닝 인텐트, 프로필 활성화), `WorkProfileAdminReceiver`(프로필 소유자 device admin), `ProvisioningSuccessActivity`(프로비저닝 완료 처리).
 - `update/` — `UpdateChecker`(GitHub `releases/latest` 조회·APK 다운로드, `HttpURLConnection`), `UpdateInstaller`(`FileProvider` + 시스템 설치 화면), `UpdateState`/`DownloadProgress`.
 - `SettingsStore` — ⚙ 설정 토글(`dualapp_settings` SharedPreferences).

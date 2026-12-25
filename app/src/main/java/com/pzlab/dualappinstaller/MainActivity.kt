@@ -71,6 +71,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        // App Link (https://pzsx.github.io/open/dualapp?user=96) also works when it cold-starts the app.
+        viewModel.handleDeepLink(intent?.dataString)
+    }
+
+    /** App Link while the app is already on top (singleTop): deliver the new intent to the view model. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        viewModel.handleDeepLink(intent.dataString)
     }
 
     /**

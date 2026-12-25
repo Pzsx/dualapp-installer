@@ -50,6 +50,17 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- v1.0.8: official App Link https://pzsx.github.io/open/dualapp(?user=96), verified by
+                 https://pzsx.github.io/.well-known/assetlinks.json (release signing cert). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="pzsx.github.io"
+                    android:pathPrefix="/open/dualapp"
+                    android:scheme="https" />
+            </intent-filter>
         </activity>
 
         <!-- v1.0.5: work profile (managed profile) provisioning. The system copies this app into
